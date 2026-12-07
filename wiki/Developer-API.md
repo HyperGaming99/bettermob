@@ -17,7 +17,7 @@ Everything public is in `eu.northsoft.bettermob.api`.
 <dependency>
     <groupId>com.github.HyperGaming99</groupId>
     <artifactId>bettermob</artifactId>
-    <version>v1.2.0</version> <!-- a release tag -->
+    <version>v1.3.0</version> <!-- a release tag -->
     <scope>provided</scope>
 </dependency>
 ```
@@ -33,7 +33,7 @@ Everything public is in `eu.northsoft.bettermob.api`.
 <dependency>
     <groupId>eu.northsoft</groupId>
     <artifactId>bettermob</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -170,11 +170,11 @@ api.registerTrigger(this, "onWave");
 mvn -f examples/api-example/pom.xml package
 ```
 
-This resolves `com.github.HyperGaming99:bettermob:v1.2.0` from JitPack, so it needs the released 1.2.0 (the API packages changed in that version). Before that release exists, or to compile it against your own checkout, use the local profile:
+This resolves `com.github.HyperGaming99:bettermob:v1.3.0` from JitPack, so it needs the released 1.3.0. Before that release exists, or to compile it against your own checkout, use the local profile:
 
 ```bash
-mvn install -DskipTests
-mvn -f examples/api-example/pom.xml -Plocal -Dbettermob.version=<version in pom.xml> package
+./gradlew publishToMavenLocal -x test
+mvn -f examples/api-example/pom.xml -Plocal -Dbettermob.version=<version in build.gradle.kts> package
 ```
 
 The workflow builds it that way on every push and pull request, so it keeps compiling with the API.

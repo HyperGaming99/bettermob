@@ -4,3 +4,6 @@
 *.iml
 examples/**/target/
 CLAUDE.md
+build/
+.gradle/
+**/logs/
