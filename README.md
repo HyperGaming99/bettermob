@@ -1,8 +1,12 @@
+<p align="center">
+  <img src="https://cdn.modrinth.com/data/Ub5HeGCV/b2a26336195eb23921da947164a4e1e875bef0a9.png" alt="BetterMob" width="128" height="128">
+</p>
+
 <h1 align="center">BetterMob</h1>
 
 <p align="center">
   <b>Custom mobs in YAML, with 3D models, skills and boss fights.</b><br>
-  A lightweight, multi-platform mob engine for <b>Paper</b>, <b>Folia</b>, and <b>Fabric</b> (singleplayer & dedicated server) with BetterModel support.
+  A lightweight, multi-platform mob engine for <b>Paper</b>, <b>Folia</b>, <b>Fabric</b> and <b>Quilt</b> (singleplayer & dedicated server) with BetterModel support.
 </p>
 
 <p align="center">
@@ -60,7 +64,7 @@
 | 🧰 **Tools** | `/bettermob test`, aggro lines, a live reload report, skill profiling, JSON schemas for editors. |
 | 🔌 **Developer API** | Custom mechanics, conditions, targeters, placeholders and a long list of events. |
 
-BetterMob runs on **Folia** and **Paper** as a plugin, and on **Fabric 1.21+** as a mod (supporting both client singleplayer and dedicated server environments).
+BetterMob runs on **Folia** and **Paper** as a plugin, and on **Fabric and Quilt (1.21.11 and 26.3)** as a mod (supporting both client singleplayer and dedicated server environments).
 
 ### 🌐 Platform Feature Matrix
 
@@ -70,6 +74,7 @@ BetterMob runs on **Folia** and **Paper** as a plugin, and on **Fabric 1.21+** a
 | **3D Models** | ✅ [BetterModel](https://modrinth.com/plugin/bettermodel) & [ModelEngine](https://www.spigotmc.org/resources/model-engine-4.108821/) | ✅ [BetterModel-Fabric](https://modrinth.com/mod/bettermodel) |
 | **Skill Engine** (Triggers, Conditions, Targeters) | ✅ Full | ✅ Core (`@self`, `@caster`, `@target`, `@trigger`, `@eir`, `@pir`, `@p`) |
 | **Core Mechanics** (`model`, `damage`, `heal`, `msg`, `sound`, `velocity`, `potion`, `ignite`, `lightning`) | ✅ Full | ✅ Full |
+| **`~onHeal` Trigger** | ✅ Full | ✅ Full |
 | **Boss Fights & Health Phases** | ✅ Full | ✅ Full |
 | **Custom Drops & Experience** | ✅ Full | ✅ Full |
 | **Spawners** | ✅ `plugins/BetterMob/spawners.yml` | ✅ `config/bettermob/spawners.yml` |
@@ -163,7 +168,7 @@ Made an addon? Open an issue or a pull request to get it listed here.
 
 ## 🏗️ Supported environment
 
-<a href="https://www.minecraft.net/en-us/download/server"><img src="https://img.shields.io/badge/minecraft-1.21.X%7E26.4.x-8FCA5C?style=for-the-badge" alt="Minecraft 1.21.X to 26.3.x"></a>
+<a href="https://www.minecraft.net/en-us/download/server"><img src="https://img.shields.io/badge/minecraft-1.21.X%7E26.4.x-8FCA5C?style=for-the-badge" alt="Minecraft 1.21.X to 26.4.x"></a>
 <a href="https://adoptium.net/"><img src="https://img.shields.io/badge/java-21--25-ED8B00?style=for-the-badge" alt="Java 21-25"></a>
 <a href="https://papermc.io/downloads/folia"><img src="https://img.shields.io/badge/folia-%E2%9C%94-blue?style=for-the-badge" alt="Folia"></a>
 
