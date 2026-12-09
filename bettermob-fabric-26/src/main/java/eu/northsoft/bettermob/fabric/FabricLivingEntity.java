@@ -66,6 +66,22 @@ public class FabricLivingEntity extends FabricEntity implements PlatformLivingEn
     }
 
     @Override
+    public void clearPotionEffects() {
+        living().removeAllEffects();
+    }
+
+    @Override
+    public void removePotionEffect(String type) {
+        if (type == null) return;
+        String normalized = type.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!normalized.contains(":")) normalized = "minecraft:" + normalized;
+        Identifier id = Identifier.tryParse(normalized);
+        if (id == null) return;
+        var effect = BuiltInRegistries.MOB_EFFECT.get(id).orElse(null);
+        if (effect != null) living().removeEffect(effect);
+    }
+
+    @Override
     public LivingEntity handle() {
         return living();
     }

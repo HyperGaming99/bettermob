@@ -192,6 +192,18 @@ public class CoreSkillEngine {
             }
         });
 
+        registerMechanic("potionclear", (ctx, target, params) -> {
+            if (!(target.entity() instanceof eu.northsoft.bettermob.platform.PlatformLivingEntity living)) return;
+            String types = Params.firstParam(params, "type", "t", "types");
+            if (types == null || types.isBlank()) {
+                living.clearPotionEffects();
+                return;
+            }
+            for (String type : Params.stripQuotes(types).split(",")) {
+                living.removePotionEffect(type.trim());
+            }
+        });
+
         registerMechanic("ignite", (ctx, target, params) -> {
             if (target.entity() != null) {
                 int ticks = Params.parseInt(Params.firstParam(params, "t", "ticks", "duration", "d"), 100);
@@ -217,6 +229,43 @@ public class CoreSkillEngine {
         registerMechanic("setgravity", (ctx, target, params) -> {
             if (target.entity() == null) return;
             target.entity().gravity(!"false".equalsIgnoreCase(Params.firstParam(params, "g", "gravity")));
+        });
+
+        registerMechanic("freeze", (ctx, target, params) -> {
+            if (target.entity() == null) return;
+            int ticks = Params.parseInt(Params.firstParam(params, "ticks", "t", "d", "duration"), 140);
+            target.entity().freezeTicks(Math.max(ticks, target.entity().freezeTicks()));
+        });
+
+        registerMechanic("teleporty", (ctx, target, params) -> {
+            if (target.entity() == null) return;
+            Position current = target.position();
+            if (current == null) return;
+            double y = Params.parseNumber(Params.firstParam(params, "y"), Double.NaN);
+            if (!Double.isFinite(y)) return;
+            target.entity().teleport(new Position(current.world(), current.x(), y, current.z(), current.yaw(), current.pitch()));
+        });
+
+        registerMechanic("setrotation", (ctx, target, params) -> setRotation(target, params, false));
+        registerMechanic("setpitch", (ctx, target, params) -> setRotation(target, params, true));
+
+        registerMechanic("setblock", (ctx, target, params) -> {
+            Position pos = target.position();
+            if (pos == null) return;
+            var world = target.entity() != null ? target.entity().world() : (ctx.caster() != null ? ctx.caster().world() : null);
+            String block = Params.firstParam(params, "m", "material", "type", "block");
+            if (world != null && world.key().equals(pos.world()) && block != null) {
+                world.setBlock(pos.blockX(), pos.blockY(), pos.blockZ(), Params.stripQuotes(block));
+            }
+        });
+
+        registerMechanic("breakblock", (ctx, target, params) -> {
+            Position pos = target.position();
+            if (pos == null) return;
+            var world = target.entity() != null ? target.entity().world() : (ctx.caster() != null ? ctx.caster().world() : null);
+            if (world != null && world.key().equals(pos.world())) {
+                world.setBlock(pos.blockX(), pos.blockY(), pos.blockZ(), "minecraft:air");
+            }
         });
 
         registerMechanic("teleport", (ctx, target, params) -> {
@@ -277,6 +326,24 @@ public class CoreSkillEngine {
             return v1.equals(v2);
         });
         registerCondition("stringeq", conditions.get("stringequals"));
+    }
+
+    private static void setRotation(CoreSkillTarget target, Map<String, String> params, boolean pitchOnly) {
+        if (target.entity() == null) return;
+        Position current = target.position();
+        if (current == null) return;
+        boolean relative = "true".equalsIgnoreCase(Params.stripQuotes(params.getOrDefault("relative", "false")));
+        float yaw = pitchOnly ? current.yaw() : parseRotation(Params.firstParam(params, "yaw"), current.yaw(), relative);
+        String pitchParam = pitchOnly ? Params.firstParam(params, "p", "pitch") : Params.firstParam(params, "pitch");
+        float pitch = parseRotation(pitchParam, current.pitch(), relative);
+        target.entity().rotation(yaw, Math.max(-90f, Math.min(90f, pitch)));
+    }
+
+    private static float parseRotation(String raw, float current, boolean relative) {
+        if (raw == null) return current;
+        float value = Params.parseFloat(Params.stripQuotes(raw), Float.NaN);
+        if (!Float.isFinite(value)) return current;
+        return relative ? current + value : value;
     }
 
     public boolean testCondition(Condition condition, CoreSkillContext context, CoreSkillTarget target) {

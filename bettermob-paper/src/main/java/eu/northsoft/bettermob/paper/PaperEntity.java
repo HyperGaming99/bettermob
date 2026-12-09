@@ -61,6 +61,21 @@ public class PaperEntity implements PlatformEntity {
     }
 
     @Override
+    public void rotation(float yaw, float pitch) {
+        entity.setRotation(yaw, pitch);
+    }
+
+    @Override
+    public int freezeTicks() {
+        return entity.getFreezeTicks();
+    }
+
+    @Override
+    public void freezeTicks(int ticks) {
+        entity.setFreezeTicks(ticks);
+    }
+
+    @Override
     public void remove() {
         entity.remove();
     }

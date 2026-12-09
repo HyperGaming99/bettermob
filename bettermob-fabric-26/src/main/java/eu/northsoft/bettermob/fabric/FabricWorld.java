@@ -81,6 +81,17 @@ public final class FabricWorld implements PlatformWorld {
     }
 
     @Override
+    public boolean setBlock(int x, int y, int z, String blockKey) {
+        if (blockKey == null) return false;
+        String normalized = blockKey.toLowerCase(java.util.Locale.ROOT);
+        if (!normalized.contains(":")) normalized = "minecraft:" + normalized;
+        Identifier id = Identifier.tryParse(normalized);
+        if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) return false;
+        var block = BuiltInRegistries.BLOCK.get(id).orElse(null);
+        return block != null && world.setBlockAndUpdate(new BlockPos(x, y, z), block.value().defaultBlockState());
+    }
+
+    @Override
     public void playSound(Position position, String soundKey, float volume, float pitch) {
         if (soundKey == null) return;
         String normalized = soundKey.toLowerCase(java.util.Locale.ROOT);

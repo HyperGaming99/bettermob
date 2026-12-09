@@ -24,6 +24,14 @@ public interface PlatformEntity {
 
     default void gravity(boolean enabled) {}
 
+    default void rotation(float yaw, float pitch) {}
+
+    default int freezeTicks() {
+        return 0;
+    }
+
+    default void freezeTicks(int ticks) {}
+
     void remove();
 
     default String customName() {
