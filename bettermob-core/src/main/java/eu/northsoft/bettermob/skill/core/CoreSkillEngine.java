@@ -199,6 +199,34 @@ public class CoreSkillEngine {
             }
         });
 
+        registerMechanic("remove", (ctx, target, params) -> {
+            if (target.entity() != null) {
+                target.entity().remove();
+            }
+        });
+
+        registerMechanic("setname", (ctx, target, params) -> {
+            if (target.entity() == null) return;
+            String raw = Params.firstParam(params, "n", "name", "m");
+            if (raw == null) return;
+            String name = Params.stripQuotes(raw).replace('&', '\u00a7');
+            target.entity().customName(name.isBlank() ? null : name);
+            target.entity().customNameVisible(!name.isBlank());
+        });
+
+        registerMechanic("setgravity", (ctx, target, params) -> {
+            if (target.entity() == null) return;
+            target.entity().gravity(!"false".equalsIgnoreCase(Params.firstParam(params, "g", "gravity")));
+        });
+
+        registerMechanic("teleport", (ctx, target, params) -> {
+            if (ctx.caster() == null || target.entity() == null || target.entity().uuid().equals(ctx.caster().uuid())) return;
+            Position destination = target.position();
+            Position casterPosition = ctx.caster().position();
+            if (destination == null || casterPosition == null || !destination.world().equals(casterPosition.world())) return;
+            ctx.caster().teleport(destination.withRotation(casterPosition.yaw(), casterPosition.pitch()));
+        });
+
         registerMechanic("lightning", (ctx, target, params) -> {
             Position pos = target.position() != null ? target.position() : (ctx.caster() != null ? ctx.caster().position() : null);
             var world = ctx.caster() != null ? ctx.caster().world() : (target.entity() != null ? target.entity().world() : null);

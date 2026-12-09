@@ -63,6 +63,11 @@ public class FabricEntity implements PlatformEntity {
     }
 
     @Override
+    public void gravity(boolean enabled) {
+        entity.setNoGravity(!enabled);
+    }
+
+    @Override
     public void remove() {
         entity.discard();
     }
