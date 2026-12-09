@@ -56,6 +56,11 @@ public class PaperEntity implements PlatformEntity {
     }
 
     @Override
+    public void gravity(boolean enabled) {
+        entity.setGravity(enabled);
+    }
+
+    @Override
     public void remove() {
         entity.remove();
     }

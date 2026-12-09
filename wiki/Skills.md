@@ -66,6 +66,8 @@ Written as `~onTrigger` at the end of a mob or item line.
 
 ## Mechanics
 
+Fabric and Quilt use the shared core skill engine. The `remove`, `setname`, `setgravity` and entity-targeted `teleport` mechanics are available there; `teleport` moves the caster to an entity in the same dimension and preserves its facing. Other mechanics in this table may be Paper-only; track remaining differences in [the v1.4.0 feature-parity issue](https://github.com/HyperGaming99/bettermob/issues/473).
+
 | Mechanic | Parameters | What it does |
 |---|---|---|
 | `skill` | `s` (also `skill`, `skills`) | Run another skill, or inline lines: `skill{s=[ - sound{...} - delay 5 ]}` |

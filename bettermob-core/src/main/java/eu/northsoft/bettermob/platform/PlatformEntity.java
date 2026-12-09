@@ -22,6 +22,8 @@ public interface PlatformEntity {
 
     void velocity(Vec3 velocity);
 
+    default void gravity(boolean enabled) {}
+
     void remove();
 
     default String customName() {
