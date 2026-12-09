@@ -22,6 +22,10 @@ public interface PlatformWorld {
     /** Namespaced block key at the position, e.g. {@code minecraft:stone}. */
     String blockKey(int x, int y, int z);
 
+    default boolean setBlock(int x, int y, int z, String blockKey) {
+        return false;
+    }
+
     default void playSound(Position position, String soundKey, float volume, float pitch) {}
 
     default void strikeLightning(Position position, boolean damage) {}

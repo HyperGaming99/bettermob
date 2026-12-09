@@ -15,6 +15,10 @@ public interface PlatformLivingEntity extends PlatformEntity {
 
     default void addPotionEffect(String type, int durationTicks, int amplifier) {}
 
+    default void clearPotionEffects() {}
+
+    default void removePotionEffect(String type) {}
+
     default boolean isDead() {
         return health() <= 0;
     }

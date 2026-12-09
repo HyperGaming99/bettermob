@@ -66,6 +66,22 @@ public class FabricEntity implements PlatformEntity {
     }
 
     @Override
+    public void rotation(float yaw, float pitch) {
+        entity.setYaw(yaw);
+        entity.setPitch(pitch);
+    }
+
+    @Override
+    public int freezeTicks() {
+        return entity.getFrozenTicks();
+    }
+
+    @Override
+    public void freezeTicks(int ticks) {
+        entity.setFrozenTicks(ticks);
+    }
+
+    @Override
     public void remove() {
         entity.discard();
     }

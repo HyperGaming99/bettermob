@@ -56,6 +56,25 @@ public class PaperLivingEntity extends PaperEntity implements PlatformLivingEnti
     }
 
     @Override
+    public void clearPotionEffects() {
+        for (org.bukkit.potion.PotionEffect effect : living().getActivePotionEffects()) {
+            living().removePotionEffect(effect.getType());
+        }
+    }
+
+    @Override
+    public void removePotionEffect(String type) {
+        if (type == null) return;
+        String normalized = type.trim();
+        org.bukkit.potion.PotionEffectType potionType = org.bukkit.potion.PotionEffectType.getByName(normalized.toUpperCase(java.util.Locale.ROOT));
+        if (potionType == null) {
+            org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(normalized.toLowerCase(java.util.Locale.ROOT));
+            if (key != null) potionType = org.bukkit.Registry.POTION_EFFECT_TYPE.get(key);
+        }
+        if (potionType != null) living().removePotionEffect(potionType);
+    }
+
+    @Override
     public LivingEntity handle() {
         return living();
     }

@@ -56,6 +56,14 @@ public final class PaperWorld implements PlatformWorld {
     }
 
     @Override
+    public boolean setBlock(int x, int y, int z, String blockKey) {
+        org.bukkit.Material material = org.bukkit.Material.matchMaterial(blockKey == null ? "" : blockKey);
+        if (material == null || !material.isBlock()) return false;
+        world.getBlockAt(x, y, z).setType(material);
+        return true;
+    }
+
+    @Override
     public void playSound(Position position, String soundKey, float volume, float pitch) {
         if (soundKey == null) return;
         org.bukkit.Location loc = PaperAdapters.location(world, position);
