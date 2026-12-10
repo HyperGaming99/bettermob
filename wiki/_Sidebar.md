@@ -2,6 +2,7 @@
 
 - [Home](Home)
 - [Installation](Installation)
+- [Fabric and Quilt](Fabric)
 - [Commands](Commands)
 - [Mobs](Mobs)
 - [Skills](Skills)

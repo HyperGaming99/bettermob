@@ -1,5 +1,7 @@
 # Installation
 
+This page covers the Paper and Folia plugin. For Fabric or Quilt, use the separate [Fabric and Quilt installation guide](Fabric), which lists the correct mod JAR, Java version, data folder and platform limitations.
+
 ## Requirements
 
 - Paper (or a fork) **1.21+**, Java 21. Folia is supported.
