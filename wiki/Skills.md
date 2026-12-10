@@ -66,7 +66,7 @@ Written as `~onTrigger` at the end of a mob or item line.
 
 ## Mechanics
 
-Fabric and Quilt use the shared core skill engine. The `remove`, `setname`, `setgravity`, `freeze`, `potionclear`, `setrotation`, `setpitch`, `setblock`, `breakblock`, `teleporty` and entity-targeted `teleport` mechanics are available there. `setblock` and `breakblock` act on the target location's block; `breakblock` removes it without drops. `teleport` moves the caster to an entity in the same dimension and preserves its facing. Other mechanics in this table may be Paper-only; track remaining differences in [the v1.4.0 feature-parity issue](https://github.com/HyperGaming99/bettermob/issues/473).
+Fabric and Quilt use the shared core skill engine. It loads named skills from `config/bettermob/skills/` and pack `Skills/` folders and supports nested `skill{s=...}` calls, inline skills, arguments, skill conditions, cooldowns and `delay`. The `remove`, `setname`, `setgravity`, `freeze`, `potionclear`, `setrotation`, `setpitch`, `setblock`, `breakblock`, `teleporty` and entity-targeted `teleport` mechanics are available there. `setblock` and `breakblock` act on the target location's block; `breakblock` removes it without drops. `teleport` moves the caster to an entity in the same dimension and preserves its facing. Other mechanics in this table may be Paper-only; track remaining differences in [the v1.4.0 feature-parity issue](https://github.com/HyperGaming99/bettermob/issues/473).
 
 | Mechanic | Parameters | What it does |
 |---|---|---|

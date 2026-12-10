@@ -24,4 +24,8 @@ public record CoreSkillContext(
     public CoreSkillContext withTrigger(PlatformLivingEntity newTrigger) {
         return new CoreSkillContext(caster, newTrigger, origin, variables, arguments);
     }
+
+    public CoreSkillContext withArguments(Map<String, String> newArguments) {
+        return new CoreSkillContext(caster, trigger, origin, variables, newArguments);
+    }
 }

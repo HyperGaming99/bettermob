@@ -21,7 +21,7 @@ BetterMob is in early access on Fabric. The [README feature matrix](https://gith
 2. Install Fabric Loader for the Minecraft version in the support matrix. Use Java 21 for Minecraft 1.21.11 and Java 25 for Minecraft 26.3.
 3. Install the matching Fabric API mod.
 4. Download the matching `bettermob-fabric-...jar` from the [GitHub Releases](https://github.com/HyperGaming99/bettermob/releases) page and put it in `mods/` next to Fabric API.
-5. Start the game or server once. BetterMob creates `config/bettermob/` and sample mob definitions. Create the `items/` and `droptables/` folders when you add files; `spawners.yml` and `config.yml` are optional.
+5. Start the game or server once. BetterMob creates `config/bettermob/`, the `mobs/` and `skills/` folders, and sample mob definitions. Create `items/` and `droptables/` when you add files; `spawners.yml` and `config.yml` are optional.
 
 For singleplayer, install the mods into the `mods/` folder of the Fabric game instance you launch. For a dedicated server, install them on the server. BetterModel is optional; install the Fabric version of BetterModel on the sides required by its own instructions if you want model rendering. ModelEngine, WorldGuard and PlaceholderAPI are Bukkit/Paper integrations and do not provide those features on Fabric.
 
@@ -32,6 +32,7 @@ Fabric reads BetterMob data from `config/bettermob/` relative to the game or ser
 ```text
 config/bettermob/
 ├── mobs/
+├── skills/
 ├── items/
 ├── droptables/
 ├── packs/
@@ -39,13 +40,14 @@ config/bettermob/
 └── spawners.yml     # optional
 ```
 
-Mob definitions are read from `mobs/`; item definitions from `items/`; and drop tables from `droptables/`. A pack is a directory under `packs/` with any of those content folders inside it. Folder names are case-insensitive, YAML files are discovered recursively, and duplicate IDs keep the first definition loaded. The top-level folders load before packs; pack folders load alphabetically.
+Mob definitions are read from `mobs/`; named skill definitions from `skills/`; item definitions from `items/`; and drop tables from `droptables/`. A pack is a directory under `packs/` with any of those content folders inside it. Folder names are case-insensitive, YAML files are discovered recursively, and duplicate IDs keep the first definition loaded. The top-level folders load before packs; pack folders load alphabetically.
 
 Example pack layout:
 
 ```text
 config/bettermob/packs/ruins/
 ├── Mobs/guardian.yml
+├── Skills/guardian_skills.yml
 ├── Items/relic.yml
 └── DropTables/guardian.yml
 ```
@@ -63,7 +65,7 @@ DisabledPacks:
 
 ### Mob and inline skill lines
 
-Fabric runs skill mechanics written directly in a mob's `Skills:` list. For example, save this as `config/bettermob/mobs/ruins_guardian.yml`:
+Fabric runs mechanics directly from a mob's `Skills:` list and loads reusable named skills from `skills/` and pack `Skills/` folders. For example, save this as `config/bettermob/mobs/ruins_guardian.yml`:
 
 ```yaml
 Type: ZOMBIE
@@ -74,7 +76,23 @@ Skills:
   - sound{s=entity.zombie.ambient;p=1.0;v=1.0} @self ~onSpawn
   - damage{amount=4} @target ~onAttack
   - loot{table=guardian_drops} @self ~onDeath
+  - skill{s=guardian_burst;hit=6} @target ~onAttack
 ```
+
+Save this as `config/bettermob/skills/guardian_burst.yml`:
+
+```yaml
+guardian_burst:
+  Cooldown: 3
+  Arguments:
+    hit: 4
+  Skills:
+    - damage{amount=<arg.hit>} @target
+    - delay 10
+    - sound{s=entity.zombie.ambient;p=1.0;v=1.0} @self
+```
+
+`skill{s=guardian_burst;hit=6}` calls the named skill and overrides its default `hit` argument. Named skills can call other named skills, use inline skills such as `skill{s=[ - sound{s=entity.zombie.ambient} @self ]}`, and use `Conditions`, `TargetConditions` and `Cooldown`. `delay <ticks>` pauses the remaining lines and resumes them on a later server tick.
 
 The engine supports only a subset of Paper mechanics, triggers, conditions and targeters on Fabric. The v1.3.0 release includes core mechanics such as `damage`, `heal`, `message`/`msg`, `actionbar`, `sound`, `velocity`, `potion`, `ignite`, `lightning`, `loot` and `model`. The v1.4.0 `dev` branch adds `remove`, `setname`, `setgravity`, `freeze`, `potionclear`, `setrotation`, `setpitch`, `setblock`, `breakblock`, `teleporty` and entity-targeted `teleport`. `setblock` and `breakblock` act on the target location's block; `breakblock` removes it without drops. `teleport` moves the caster to an entity in the same dimension and preserves its facing. See [Skills](Skills) and the feature matrix before moving a complex pack. A mechanic or targeter that the Fabric build does not know is logged and skipped.
 
@@ -134,7 +152,7 @@ Fabric provides `/bettermob` and `/bm`:
 
 - `/bettermob spawn <mob>` spawns a loaded mob definition at the command source.
 - `/bettermob packs` lists packs.
-- `/bettermob reload` reloads mobs, items, drop tables and spawners.
+- `/bettermob reload` reloads mobs, skills, items, drop tables and spawners.
 - `/bettermob reload verbose` prints the detailed reload report.
 
 There is no Fabric `/bettermob validate` command yet. Check the server log after startup and reload for parse errors, duplicate IDs, unknown item IDs and unsupported skill lines.
@@ -144,14 +162,14 @@ There is no Fabric `/bettermob validate` command yet. Check the server log after
 1. Stop both servers and back up the Paper world and `plugins/BetterMob/` folder.
 2. Install the correct Fabric mod and dependencies as described above.
 3. Copy supported `mobs/`, `items/`, `droptables/` and `packs/` content from `plugins/BetterMob/` into `config/bettermob/`. Copy `spawners.yml` only after updating each `world` to the Fabric dimension ID, such as `minecraft:overworld`.
-4. Keep a test copy of the pack first. Remove or replace Paper-only mechanics, targeters, conditions, integrations and mob options. Fabric does not load standalone named skill definitions from `skills/`; put supported mechanic lines directly in each mob's `Skills:` list.
+4. Keep a test copy of the pack first. Copy `skills/` and pack `Skills/` folders too; replace Paper-only mechanics, targeters, conditions, integrations and mob options. Fabric supports named skills and direct mob skill lines, but only the supported Fabric subset.
 5. Start the Fabric server, run `/bettermob packs`, `/bettermob reload verbose`, and `/bettermob spawn <mob>`, then test each trigger in a disposable world.
 
 Paper configuration is not a drop-in Fabric configuration. Do not copy Paper's `config.yml` or assume that model integrations, AI goals, item event skills, permission nodes, placeholders, WorldGuard regions or Paper commands carry over.
 
 ## Current Fabric limitations
 
-- Fabric runs the shared core skill engine, not the full Paper skill registry. Standalone files in `skills/` and named skill calls are not loaded as on Paper.
+- Fabric runs the shared core skill engine, not the full Paper skill registry. Named skill files, nested named calls, inline skills, arguments, cooldowns and delays are supported; Paper-only mechanics, conditions and targeters still need replacing.
 - Custom item definitions can be used for drops, but item trigger skills are not wired up yet.
 - Model support is through BetterModel-Fabric when installed. ModelEngine, WorldGuard, PlaceholderAPI and Folia are Paper/Bukkit integrations.
 - The Fabric mod does not expose Paper's `/bettermob validate` or Paper plugin commands and permissions.

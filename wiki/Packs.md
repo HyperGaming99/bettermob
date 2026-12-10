@@ -2,7 +2,7 @@
 
 A pack is a folder in `plugins/BetterMob/packs/`. It has its own `mobs/`, `skills/`, `items/` and `droptables/` folders (any capitalisation, any nesting), loaded on top of the plugin's own.
 
-On Fabric and Quilt, packs live under `config/bettermob/packs/`. The folder layout is similar, but Fabric does not currently load standalone skill files or item-trigger skills; see [Fabric and Quilt](Fabric) before migrating a Paper pack.
+On Fabric and Quilt, packs live under `config/bettermob/packs/`. The folder layout is similar and standalone named skills are loaded from `Skills/`; item-trigger skills are not yet executed. See [Fabric and Quilt](Fabric) before migrating a Paper pack.
 
 ```
 packs/
