@@ -72,7 +72,7 @@ BetterMob runs on **Folia** and **Paper** as a plugin, and on **Fabric and Quilt
 |---|---|---|
 | **YAML Mob Definitions** | ✅ `plugins/BetterMob/mobs/*.yml` | ✅ `config/bettermob/mobs/*.yml` |
 | **3D Models** | ✅ [BetterModel](https://modrinth.com/plugin/bettermodel) & [ModelEngine](https://www.spigotmc.org/resources/model-engine-4.108821/) | ✅ [BetterModel-Fabric](https://modrinth.com/mod/bettermodel) |
-| **Skill Engine** (Triggers, Conditions, Targeters) | ✅ Full | ✅ Core (`@self`, `@caster`, `@target`, `@trigger`, `@eir`, `@pir`, `@p`) |
+| **Skill Engine** (Triggers, Conditions, Targeters) | ✅ Full | ✅ Core targeters plus named/inline skills, arguments, cooldowns and delays |
 | **Core Mechanics** (`model`, `damage`, `heal`, `msg`, `sound`, `velocity`, `potion`, `ignite`, `lightning`) | ✅ Full | ✅ Full |
 | **`~onHeal` Trigger** | ✅ Full | ✅ Full |
 | **Boss Fights & Health Phases** | ✅ Full | ✅ Full |

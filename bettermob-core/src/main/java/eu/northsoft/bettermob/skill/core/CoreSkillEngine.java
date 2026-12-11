@@ -2,13 +2,16 @@ package eu.northsoft.bettermob.skill.core;
 
 import eu.northsoft.bettermob.mob.HealthSpec;
 import eu.northsoft.bettermob.platform.Position;
+import eu.northsoft.bettermob.skill.Arguments;
 import eu.northsoft.bettermob.skill.Condition;
+import eu.northsoft.bettermob.skill.InlineSkills;
 import eu.northsoft.bettermob.skill.Params;
 import eu.northsoft.bettermob.skill.SkillDefinition;
 import eu.northsoft.bettermob.skill.SkillState;
 import eu.northsoft.bettermob.skill.SkillStep;
 import eu.northsoft.bettermob.skill.Substitutions;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,6 +28,13 @@ public class CoreSkillEngine {
     private final Map<String, CoreSkillTargeter> targeters = new ConcurrentHashMap<>();
     private final Map<String, CoreSkillMechanic> mechanics = new ConcurrentHashMap<>();
     private Consumer<String> warningHandler = msg -> {};
+    private DelayHandler delayHandler = (context, ticks, continuation) -> {};
+    private final ThreadLocal<Integer> skillDepth = ThreadLocal.withInitial(() -> 0);
+
+    @FunctionalInterface
+    public interface DelayHandler {
+        void schedule(CoreSkillContext context, int ticks, Runnable continuation);
+    }
 
     public CoreSkillEngine() {
         registerBuiltins();
@@ -32,6 +42,10 @@ public class CoreSkillEngine {
 
     public void setWarningHandler(Consumer<String> warningHandler) {
         this.warningHandler = warningHandler != null ? warningHandler : msg -> {};
+    }
+
+    public void setDelayHandler(DelayHandler delayHandler) {
+        this.delayHandler = delayHandler != null ? delayHandler : (context, ticks, continuation) -> {};
     }
 
     public SkillState state() {
@@ -392,28 +406,105 @@ public class CoreSkillEngine {
 
             Map<String, String> casterVars = context.caster() != null ? state.existingVariablesOf(context.caster().uuid()) : null;
             Map<String, String> targetVars = target.entity() != null ? state.existingVariablesOf(target.entity().uuid()) : null;
-            Map<String, String> resolvedParams = Substitutions.resolveVariables(mech.params(), context.variables(), casterVars, targetVars);
+            Map<String, String> resolvedParams = resolveArguments(mech.params(), context.arguments());
+            resolvedParams = Substitutions.resolveVariables(resolvedParams, context.variables(), casterVars, targetVars);
 
             mechanic.execute(context, target, resolvedParams);
+        }
+    }
+
+    private Map<String, String> resolveArguments(Map<String, String> params, Map<String, String> arguments) {
+        boolean needed = params.values().stream().anyMatch(value -> value.contains("<arg."));
+        if (!needed) return params;
+        Map<String, String> resolved = new java.util.LinkedHashMap<>();
+        for (var entry : params.entrySet()) {
+            resolved.put(entry.getKey(), Arguments.resolve(entry.getValue(), arguments,
+                    name -> warningHandler.accept("Missing skill argument: " + name)));
+        }
+        return resolved;
+    }
+
+    private String resolveArguments(String raw, Map<String, String> arguments) {
+        if (raw == null || !raw.contains("<arg.")) return raw;
+        return Arguments.resolve(raw, arguments, name -> warningHandler.accept("Missing skill argument: " + name));
+    }
+
+    public void executeInline(String raw, CoreSkillContext context) {
+        int depth = skillDepth.get();
+        if (depth >= 32) {
+            warningHandler.accept("Named or inline skill recursion limit reached");
+            return;
+        }
+        List<SkillStep> steps = new ArrayList<>();
+        for (String line : InlineSkills.splitInline(raw)) {
+            SkillStep step = SkillStep.parse(line);
+            if (step == null) warningHandler.accept("Invalid inline skill line: " + line);
+            else steps.add(step);
+        }
+        skillDepth.set(depth + 1);
+        try {
+            executeSteps(steps, 0, context);
+        } finally {
+            if (depth == 0) skillDepth.remove();
+            else skillDepth.set(depth);
+        }
+    }
+
+    public void executeSteps(List<SkillStep> steps, CoreSkillContext context) {
+        executeSteps(steps, 0, context);
+    }
+
+    private void executeSteps(List<SkillStep> steps, int index, CoreSkillContext context) {
+        if (steps == null || context == null) return;
+        for (int i = index; i < steps.size(); i++) {
+            SkillStep step = steps.get(i);
+            if (step instanceof SkillStep.Delay delay) {
+                int next = i + 1;
+                delayHandler.schedule(context, Math.max(0, delay.ticks()), () -> executeSteps(steps, next, context));
+                return;
+            }
+            executeStep(step, context);
         }
     }
 
     public void executeSkill(SkillDefinition skill, CoreSkillContext context) {
         if (skill == null || context == null) return;
 
-        if (skill.cooldown > 0 && context.caster() != null) {
-            if (!state.acquireSkillCooldown(context.caster().uuid(), skill)) return;
+        int depth = skillDepth.get();
+        if (depth >= 32) {
+            warningHandler.accept("Named skill recursion limit reached at: " + skill.id);
+            return;
         }
+        skillDepth.set(depth + 1);
+        try {
+            executeSkillAtDepth(skill, context);
+        } finally {
+            if (depth == 0) skillDepth.remove();
+            else skillDepth.set(depth);
+        }
+    }
+
+    private void executeSkillAtDepth(SkillDefinition skill, CoreSkillContext source) {
+        Map<String, String> arguments = Arguments.withDefaults(source.arguments(), skill.arguments);
+        CoreSkillContext context = source.withArguments(arguments);
 
         for (String raw : skill.conditions) {
-            Condition cond = Condition.parse(raw);
+            Condition cond = Condition.parse(resolveArguments(raw, context.arguments()));
             if (cond != null && !testCondition(cond, context, CoreSkillTarget.ofEntity(context.caster()))) {
                 return;
             }
         }
 
-        for (SkillStep step : skill.steps) {
-            executeStep(step, context);
+        CoreSkillTarget target = CoreSkillTarget.ofEntity(context.trigger() != null ? context.trigger() : context.caster());
+        for (String raw : skill.targetConditions) {
+            Condition cond = Condition.parse(resolveArguments(raw, context.arguments()));
+            if (cond != null && !testCondition(cond, context, target)) return;
         }
+
+        if (skill.cooldown > 0 && context.caster() != null) {
+            if (!state.acquireSkillCooldown(context.caster().uuid(), skill)) return;
+        }
+
+        executeSteps(skill.steps, 0, context);
     }
 }
