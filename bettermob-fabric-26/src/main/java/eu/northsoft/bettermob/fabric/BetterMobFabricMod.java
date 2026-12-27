@@ -34,6 +34,7 @@ public final class BetterMobFabricMod implements ModInitializer {
     private final FabricItemRegistry itemRegistry = new FabricItemRegistry(packScanner);
     private final FabricDropRegistry dropRegistry = new FabricDropRegistry(packScanner, itemRegistry);
     private final FabricMobRegistry mobRegistry = new FabricMobRegistry(packScanner);
+    private final FabricSkillRegistry skillRegistry = new FabricSkillRegistry(packScanner);
     private final CoreSkillEngine skillEngine = new CoreSkillEngine();
     private final FabricMobManager mobManager = new FabricMobManager(this, skillEngine);
     private final FabricSpawnerManager spawnerManager = new FabricSpawnerManager(this, platform.dataFolder().resolve("spawners.yml"));
@@ -43,6 +44,7 @@ public final class BetterMobFabricMod implements ModInitializer {
         instance = this;
         this.itemRegistry.load();
         this.dropRegistry.load();
+        this.skillRegistry.load();
         this.mobRegistry.load();
         this.spawnerManager.load();
         registerMechanics();
@@ -56,6 +58,7 @@ public final class BetterMobFabricMod implements ModInitializer {
 
     private void registerMechanics() {
         skillEngine.setWarningHandler(LOGGER::warn);
+        FabricNamedSkills.register(skillEngine, skillRegistry, platform.scheduler());
 
         skillEngine.registerMechanic("model", (ctx, target, params) -> {
             String modelId = params.getOrDefault("mid", params.get("m"));
@@ -186,17 +189,19 @@ public final class BetterMobFabricMod implements ModInitializer {
         var beforeMobs = mobRegistry.fingerprints();
         var beforeItems = itemRegistry.fingerprints();
         var beforeDrops = dropRegistry.fingerprints();
+        var beforeSkills = skillRegistry.fingerprints();
         var beforeSpawners = spawnerManager.fingerprints();
 
         itemRegistry.load();
         dropRegistry.load();
+        skillRegistry.load();
         mobRegistry.load();
         spawnerManager.load();
 
         Map<String, ReloadDiff> diffs = new java.util.LinkedHashMap<>();
         ReloadDiff mobDiff = ReloadDiff.of(beforeMobs, mobRegistry.fingerprints());
         diffs.put("mobs", mobDiff);
-        diffs.put("skills", new ReloadDiff(List.of(), List.of(), List.of()));
+        diffs.put("skills", ReloadDiff.of(beforeSkills, skillRegistry.fingerprints()));
         diffs.put("items", ReloadDiff.of(beforeItems, itemRegistry.fingerprints()));
         diffs.put("droptables", ReloadDiff.of(beforeDrops, dropRegistry.fingerprints()));
         diffs.put("spawners", ReloadDiff.of(beforeSpawners, spawnerManager.fingerprints()));
@@ -229,6 +234,10 @@ public final class BetterMobFabricMod implements ModInitializer {
 
     public FabricMobRegistry mobRegistry() {
         return mobRegistry;
+    }
+
+    public FabricSkillRegistry skillRegistry() {
+        return skillRegistry;
     }
 
     public FabricMobManager mobManager() {
