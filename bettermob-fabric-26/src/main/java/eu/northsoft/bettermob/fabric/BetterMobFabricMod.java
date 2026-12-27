@@ -6,7 +6,6 @@ import eu.northsoft.bettermob.drop.DropTable;
 import eu.northsoft.bettermob.mob.MobDefinition;
 import eu.northsoft.bettermob.platform.Position;
 import eu.northsoft.bettermob.skill.core.CoreSkillEngine;
-import eu.northsoft.bettermob.util.ReloadDiff;
 import eu.northsoft.bettermob.util.ReloadReport;
 import eu.northsoft.bettermob.util.ReloadReportFormatter;
 import net.fabricmc.api.ModInitializer;
@@ -22,7 +21,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
-import java.util.Map;
 
 public final class BetterMobFabricMod implements ModInitializer {
     public static final String MOD_ID = "bettermob";
@@ -180,36 +178,14 @@ public final class BetterMobFabricMod implements ModInitializer {
     private int handleReload(CommandSourceStack source, boolean verbose) {
         ReloadReport report = reloadAll();
         for (String line : ReloadReportFormatter.format(report, verbose)) {
-            source.sendSuccess(() -> Component.literal(line), true);
+            if (report.isRejected()) source.sendFailure(Component.literal(line));
+            else source.sendSuccess(() -> Component.literal(line), true);
         }
-        return 1;
+        return report.isRejected() ? 0 : 1;
     }
 
     public ReloadReport reloadAll() {
-        var beforeMobs = mobRegistry.fingerprints();
-        var beforeItems = itemRegistry.fingerprints();
-        var beforeDrops = dropRegistry.fingerprints();
-        var beforeSkills = skillRegistry.fingerprints();
-        var beforeSpawners = spawnerManager.fingerprints();
-
-        itemRegistry.load();
-        dropRegistry.load();
-        skillRegistry.load();
-        mobRegistry.load();
-        spawnerManager.load();
-
-        Map<String, ReloadDiff> diffs = new java.util.LinkedHashMap<>();
-        ReloadDiff mobDiff = ReloadDiff.of(beforeMobs, mobRegistry.fingerprints());
-        diffs.put("mobs", mobDiff);
-        diffs.put("skills", ReloadDiff.of(beforeSkills, skillRegistry.fingerprints()));
-        diffs.put("items", ReloadDiff.of(beforeItems, itemRegistry.fingerprints()));
-        diffs.put("droptables", ReloadDiff.of(beforeDrops, dropRegistry.fingerprints()));
-        diffs.put("spawners", ReloadDiff.of(beforeSpawners, spawnerManager.fingerprints()));
-
-        int affected = mobManager.livingOf(new java.util.HashSet<>(mobDiff.changed()));
-        int updated = mobManager.reloadLiving(mobRegistry);
-
-        return new ReloadReport(updated, diffs, affected);
+        return FabricReload.run(packScanner, itemRegistry, dropRegistry, skillRegistry, mobRegistry, spawnerManager, mobManager);
     }
 
     public static BetterMobFabricMod instance() {

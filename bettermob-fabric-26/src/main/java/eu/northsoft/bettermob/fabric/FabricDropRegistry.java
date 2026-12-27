@@ -3,11 +3,9 @@ package eu.northsoft.bettermob.fabric;
 import eu.northsoft.bettermob.drop.DropEntry;
 import eu.northsoft.bettermob.drop.DropRoller;
 import eu.northsoft.bettermob.drop.DropTable;
-import eu.northsoft.bettermob.pack.YamlFiles;
 import eu.northsoft.bettermob.platform.ConfigSection;
 import eu.northsoft.bettermob.platform.Position;
-import eu.northsoft.bettermob.platform.YamlConfig;
-import eu.northsoft.bettermob.util.Duplicates;
+import eu.northsoft.bettermob.util.ReloadError;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -18,26 +16,22 @@ import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 public final class FabricDropRegistry {
     private static final Logger LOGGER = LoggerFactory.getLogger("bettermob");
 
     private final FabricPackScanner packScanner;
     private final FabricItemRegistry itemRegistry;
-    private final Map<String, DropTable> tables = new ConcurrentHashMap<>();
-    private volatile Map<String, String> fingerprints = Map.of();
+    private volatile FabricDefinitions<DropTable> active = FabricDefinitions.empty();
 
     public Map<String, String> fingerprints() {
-        return fingerprints;
+        return active.fingerprints();
     }
 
     public FabricDropRegistry(FabricPackScanner packScanner, FabricItemRegistry itemRegistry) {
@@ -46,65 +40,40 @@ public final class FabricDropRegistry {
     }
 
     public void load() {
-        Map<String, DropTable> loaded = new LinkedHashMap<>();
-        Map<String, String> prints = new LinkedHashMap<>();
-        Duplicates duplicates = new Duplicates();
+        apply(read(error -> LOGGER.error("Failed to load {}", error)));
+    }
 
-        for (File sourceFolder : packScanner.foldersFor("droptables")) {
-            for (File file : YamlFiles.collect(sourceFolder)) {
-                try {
-                    ConfigSection config = YamlConfig.load(file);
-                    for (String id : config.getKeys(false)) {
-                        ConfigSection section = config.getConfigurationSection(id);
-                        if (section == null || !section.isList("Drops")) continue;
+    FabricDefinitions<DropTable> read(Consumer<ReloadError> errors) {
+        return FabricDefinitions.readFolders(packScanner, "droptables", FabricDefinitions::topLevel, (id, section, fieldError) -> parse(id, section), errors);
+    }
 
-                        String lowerId = id.toLowerCase(Locale.ROOT);
-                        if (loaded.containsKey(lowerId)) {
-                            duplicates.add(id, sourceFolder.getPath());
-                            continue;
-                        }
+    void apply(FabricDefinitions<DropTable> definitions) {
+        active = definitions;
+        LOGGER.info("Loaded {} BetterMob drop table(s)", definitions.values().size());
+    }
 
-                        List<DropEntry> entries = new ArrayList<>();
-                        for (String line : section.getStringList("Drops")) {
-                            DropEntry entry = DropEntry.parse(line);
-                            if (entry == null) {
-                                LOGGER.warn("Drop table '{}' line invalid: {}", id, line);
-                            } else {
-                                entries.add(entry);
-                            }
-                        }
-
-                        int minItems = Math.max(0, section.getInt("MinItems", 0));
-                        int maxItems = section.getInt("MaxItems", Integer.MAX_VALUE);
-                        loaded.put(lowerId, new DropTable(id, minItems, maxItems, List.copyOf(entries)));
-                        prints.put(lowerId, eu.northsoft.bettermob.util.ReloadDiff.fingerprint(section));
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Failed to load droptable file {}: {}", file, e.getMessage());
-                }
-            }
+    private static DropTable parse(String id, ConfigSection section) {
+        if (!section.isList("Drops")) return null;
+        List<DropEntry> entries = new ArrayList<>();
+        for (String line : section.getStringList("Drops")) {
+            DropEntry entry = DropEntry.parse(line);
+            if (entry == null) LOGGER.warn("Drop table '{}' line invalid: {}", id, line);
+            else entries.add(entry);
         }
-
-        duplicates.report((dup, folder, count) ->
-                LOGGER.warn("Duplicate drop table '{}' in {} (count: {})", dup, folder, count));
-
-        tables.clear();
-        tables.putAll(loaded);
-        fingerprints = prints;
-        LOGGER.info("Loaded {} BetterMob drop table(s)", tables.size());
+        return new DropTable(id, Math.max(0, section.getInt("MinItems", 0)),
+                section.getInt("MaxItems", Integer.MAX_VALUE), List.copyOf(entries));
     }
 
     public DropTable get(String id) {
-        if (id == null) return null;
-        return tables.get(id.toLowerCase(Locale.ROOT));
+        return active.get(id);
     }
 
     public Set<String> ids() {
-        return tables.keySet();
+        return active.values().keySet();
     }
 
     public Map<String, DropTable> all() {
-        return Collections.unmodifiableMap(tables);
+        return active.values();
     }
 
     public DropRoller.RollResult roll(DropTable table) {

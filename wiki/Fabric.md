@@ -155,6 +155,22 @@ Fabric provides `/bettermob` and `/bm`:
 - `/bettermob reload` reloads mobs, skills, items, drop tables and spawners.
 - `/bettermob reload verbose` prints the detailed reload report.
 
+A reload is all or nothing. BetterMob reads every file first and only then swaps mobs, skills, items, drop tables and spawners together. If one of them has an error, nothing changes: the last valid state stays active, spawner counters included, and the command lists each error with its file, the path inside the file and the reason (the first five, or all of them with `verbose`; the server log always has all):
+
+```text
+BetterMob was not reloaded: 2 error(s). The last valid state stays active.
+  ! skills/burst.yml: expected <block end>, but found '<block mapping start>' (line 4, column 4)
+  ! spawners.yml [camp.world]: is required
+```
+
+| Rejects the reload | Only logs a warning |
+|---|---|
+| A YAML file that cannot be read or parsed, `config.yml` included | An invalid skill or drop line; the rest of the definition loads |
+| A file whose top level is text or a list instead of keys | An ID that is defined twice; the first one wins |
+| A mob with an empty `Type`, an item with an empty or unknown `Id`, a spawner without `mob` or `world` | A mechanic, targeter or condition Fabric does not know (logged when the skill runs) |
+
+At server start there is no earlier state to keep, so BetterMob logs the same errors, skips the broken parts and loads the rest.
+
 There is no Fabric `/bettermob validate` command yet. Check the server log after startup and reload for parse errors, duplicate IDs, unknown item IDs and unsupported skill lines.
 
 ## Moving a Paper setup to Fabric
