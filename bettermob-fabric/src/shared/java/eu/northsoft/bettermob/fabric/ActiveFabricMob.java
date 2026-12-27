@@ -35,11 +35,12 @@ public final class ActiveFabricMob {
         return definition;
     }
 
-    public void updateDefinition(MobDefinition newDefinition) {
-        if (newDefinition != null) {
-            this.definition = newDefinition;
-            this.currentPhaseIndex = selectPhase();
-        }
+    public void updateDefinition(MobDefinition newDefinition, BetterMobFabricMod mod) {
+        if (newDefinition == null) return;
+        boolean wasInPhase = currentPhase() != null;
+        this.definition = newDefinition;
+        this.currentPhaseIndex = selectPhase();
+        if (entity != null && (wasInPhase || currentPhase() != null)) applyPhaseLook(mod);
     }
 
     public PlatformLivingEntity entity() {

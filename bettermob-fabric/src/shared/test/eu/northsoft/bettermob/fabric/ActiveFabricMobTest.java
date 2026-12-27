@@ -133,6 +133,31 @@ class ActiveFabricMobTest {
     }
 
     @Test
+    void reloadShowsTheNewPhaseWithoutStartSkills() {
+        MobDefinition plain = MobDefinitionParser.parse("boss", YamlConfig.load("Type: ZOMBIE\nDisplay: 'Base'\n"), err -> {});
+        MobDefinition phased = MobDefinitionParser.parse("boss", YamlConfig.load("""
+                Type: ZOMBIE
+                Display: 'Base'
+                Phases:
+                  - Health: '<50%'
+                    Display: 'Angry'
+                    OnStart:
+                      - test_step
+                """), err -> {});
+        MockLivingEntity entity = new MockLivingEntity();
+        entity.health(40);
+        ActiveFabricMob mob = new ActiveFabricMob(entity.uuid(), plain, entity);
+
+        mob.updateDefinition(phased, null);
+        assertEquals("Angry", entity.customName());
+        assertEquals(0, mob.currentPhaseIndex());
+
+        mob.updateDefinition(plain, null);
+        assertEquals("Base", entity.customName());
+        assertEquals(-1, mob.currentPhaseIndex());
+    }
+
+    @Test
     void startSkillThatReachesTheNextPhaseKeepsPhaseTriggersApart() {
         String yaml = """
                 Type: ZOMBIE

@@ -48,7 +48,7 @@ final class LifecycleScenario {
                 HITS.add(params.get("e") + (context.trigger() == null ? "" : " by other")));
         Map<String, MobDefinition> mobs = new LinkedHashMap<>();
         mobs.put("gt_fighter", mob("gt_fighter", "Type: COW\nSkills:\n  - gt_hit{e=attack} ~onAttack\n"));
-        mobs.put("gt_victim", mob("gt_victim", "Type: COW\nHealth: 100\nSkills:\n  - gt_hit{e=damaged} ~onDamaged\n  - gt_hit{e=death} ~onDeath\n"));
+        mobs.put("gt_victim", mob("gt_victim", "Type: COW\nHealth: 100\nSkills:\n  - gt_hit{e=damaged} ~onDamaged\n  - heal{a=5} @self ~onDamaged\n  - gt_hit{e=death} ~onDeath\n  - heal{a=5} @self ~onDeath\n"));
         mobs.put("gt_cow", mob("gt_cow", "Type: COW\nSkills:\n  - gt_loaded @self ~onLoad\n"));
         mobs.put("gt_ghost", mob("gt_ghost", "Type: COW\nSkills:\n  - remove @self ~onSpawn\n"));
         mod.mobRegistry().apply(new FabricDefinitions<>(mobs, Map.of()));
@@ -168,6 +168,7 @@ final class LifecycleScenario {
         run(() -> {
             mob.damage(10_000, fighter[0]);
             server.check(HITS.equals(List.of("damaged by other", "attack by other", "death by other")), "The killing hit ran " + HITS);
+            server.check(mob.health() <= 0, "A heal line revived the dead mob");
             fighter[0].remove();
             force(spot, false);
         });

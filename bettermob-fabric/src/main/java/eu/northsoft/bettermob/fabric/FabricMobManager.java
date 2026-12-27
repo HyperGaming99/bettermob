@@ -105,7 +105,7 @@ public final class FabricMobManager {
             if (mob.definition() != null) {
                 MobDefinition newDef = registry.get(mob.definition().id);
                 if (newDef != null) {
-                    mob.updateDefinition(newDef);
+                    mob.updateDefinition(newDef, mod);
                     updated++;
                 }
             }

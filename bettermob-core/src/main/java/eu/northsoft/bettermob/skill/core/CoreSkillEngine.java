@@ -125,7 +125,7 @@ public class CoreSkillEngine {
         });
 
         registerMechanic("heal", (ctx, target, params) -> {
-            if (target.entity() instanceof PlatformLivingEntity living) {
+            if (target.entity() instanceof PlatformLivingEntity living && !living.isDead()) {
                 double amount = Params.parseNumber(params.getOrDefault("amount", params.get("a")), 1.0);
                 living.health(Math.min(living.maxHealth(), living.health() + amount));
             }

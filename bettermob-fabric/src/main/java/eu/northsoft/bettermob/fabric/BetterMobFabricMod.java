@@ -65,7 +65,7 @@ public final class BetterMobFabricMod implements ModInitializer {
         });
 
         skillEngine.registerMechanic("heal", (ctx, target, params) -> {
-            if (target.entity() instanceof eu.northsoft.bettermob.platform.PlatformLivingEntity living) {
+            if (target.entity() instanceof eu.northsoft.bettermob.platform.PlatformLivingEntity living && !living.isDead()) {
                 double amount = eu.northsoft.bettermob.skill.Params.parseNumber(params.getOrDefault("amount", params.get("a")), 1.0);
                 double current = living.health();
                 double max = living.maxHealth();
