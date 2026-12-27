@@ -1,5 +1,7 @@
 package eu.northsoft.bettermob.fabric;
 
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import eu.northsoft.bettermob.mob.MobDefinition;
 import eu.northsoft.bettermob.mob.MobDefinitionParser;
 import eu.northsoft.bettermob.platform.ConfigSection;
@@ -15,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -116,6 +119,14 @@ public final class FabricMobRegistry {
 
     public MobDefinition get(String id) {
         return active.get(id);
+    }
+
+    CompletableFuture<Suggestions> suggest(SuggestionsBuilder builder) {
+        String typed = builder.getRemainingLowerCase();
+        for (String id : active.values().keySet()) {
+            if (id.startsWith(typed) || id.contains("_" + typed)) builder.suggest(id);
+        }
+        return builder.buildFuture();
     }
 
     public Map<String, MobDefinition> all() {

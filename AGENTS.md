@@ -11,7 +11,7 @@ This file serves as the definitive guide for AI coding assistants and autonomous
 Supported server platforms:
 - **Paper & Folia**: Spigot/Paper/Folia servers (Java 21)
 - **Fabric & Quilt**: Singleplayer and dedicated servers for **Minecraft 1.21.11** (Java 21)
-- **Fabric & Quilt**: Singleplayer and dedicated servers for **Minecraft 26.x / 26.3** (Java 25, unobfuscated Mojang mappings)
+- **Fabric & Quilt**: Singleplayer and dedicated servers for **Minecraft 26.3, 26.4 and 26.4.1** (one JAR, Java 25, unobfuscated Mojang mappings)
 
 ---
 

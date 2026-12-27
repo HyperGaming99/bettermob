@@ -36,7 +36,15 @@ Worlds, entities and inventories may only be used on the server thread. Commands
 ./gradlew :bettermob-fabric:runGameTest :bettermob-fabric-26:runGameTest
 ```
 
-This starts a real dedicated server for Minecraft 1.21.11 and one for 26.3 with the mod loaded and checks what unit tests cannot: death, chunk unload and reload, a change of dimension, hits, right clicks, scheduled tasks, and spawner counts through chunk reload, removal and self-removing mobs. It uses the Fabric game test server, so no `eula.txt` has to be accepted, and starts with a fresh world each time. Each server takes about a minute and at most 1.5 GB of memory. To run a single test, set `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter=bettermob-gametest:*long_run*`.
+This starts a real dedicated server for Minecraft 1.21.11 and one for 26.3 with the mod loaded and checks what unit tests cannot: death, chunk unload and reload, a change of dimension, hits, right clicks, commands, scheduled tasks, and spawner counts through chunk reload, removal and self-removing mobs. It uses the Fabric game test server, so no `eula.txt` has to be accepted, and starts with a fresh world each time. Each server takes about a minute and at most 1.5 GB of memory. To run a single test, set `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter=bettermob-gametest:*long_run*`.
+
+The `mc26` JAR is built for 26.3 and also runs on 26.4 and 26.4.1. To test one of them, set `minecraft26`:
+
+```bash
+./gradlew :bettermob-fabric-26:runGameTest -Pminecraft26=26.4.1
+```
+
+The versions are listed in `bettermob-fabric-26/build.gradle.kts`. Code for them must compile on all of them; what differs between them is in `CommandCompatibility`. For a new version, add it to the list, run the game tests and raise the upper limit in `fabric.mod.json`.
 
 One of the tests keeps 30 mobs busy with timers, delays, hits, deaths, removals, chunk reloads and calls from other threads, and then checks that no mob, task or cooldown is left and that every skill line ran on the server thread. It runs 600 ticks by default. Before a release, run an hour of game time, which takes about two minutes per version:
 

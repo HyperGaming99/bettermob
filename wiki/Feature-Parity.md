@@ -14,7 +14,7 @@ This page lists every skill component, trigger, mechanic, targeter and condition
 |---|---|---|
 | Paper and Folia | 1.21 and newer, Java 21 | Full engine. On Folia `settargetscore` does nothing and `score` is always false |
 | Fabric | 1.21.11, Java 21 | Shared core engine |
-| Fabric | 26.3, Java 25 | Shared core engine, the same components as 1.21.11 |
+| Fabric | 26.3, 26.4 and 26.4.1, Java 25 | Shared core engine, the same components as 1.21.11 |
 | Quilt | As Fabric, through Quilt's Fabric API support | Same JAR as Fabric, not tested separately |
 
 The page describes the `dev` branch for v1.4.0. The Fabric JARs of the v1.3.0 release have less: no named skills, no `skill`, `randomskill`, `sudoskill`, `gcd` or `delay`, and none of the mechanics `remove`, `setname`, `setgravity`, `freeze`, `potionclear`, `setrotation`, `setpitch`, `setblock`, `breakblock`, `teleporty` and `teleport`.

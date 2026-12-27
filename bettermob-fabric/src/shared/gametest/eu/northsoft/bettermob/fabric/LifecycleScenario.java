@@ -294,6 +294,33 @@ final class LifecycleScenario extends GameScript {
         }
     }
 
+    void commandsReachPlayersAndSpawnMobs() {
+        Position spot = chunkCenter(2140);
+        force(spot, true);
+        when("the chunk is loaded", () -> loaded(spot), () -> {
+            buildPen(spot);
+            player = server.joinPlayer();
+            server.check(!server.sentCommandTree(player).contains("bettermob"), "A player without permission got /bettermob");
+            server.setGamemaster(player, true);
+            server.check(server.sentCommandTree(player).contains("bettermob"), "A game master did not get /bettermob");
+            server.askForSuggestions(player, "/bettermob spawn gt_cli");
+            server.askForSuggestions(player, "/bettermob spawn clicked");
+        });
+        when("the player got suggestions", () -> server.sentSuggestions(player).size() > 1, () -> {
+            var suggestions = server.sentSuggestions(player);
+            server.check(suggestions.equals(List.of("gt_clicked", "gt_clicked")), "Wrong suggestions: " + suggestions);
+            server.setGamemaster(player, false);
+            player.remove();
+            mod.platform().dispatchCommand("execute in " + WORLD + " positioned " + spot.x() + " " + spot.y() + " " + spot.z()
+                    + " run bettermob spawn gt_clicked");
+            Set<UUID> spawned = FabricAdapters.livingWithTag(world(), FabricMobTags.tag("gt_clicked"));
+            server.check(spawned.stream().anyMatch(id -> mod.mobManager().get(id) != null
+                    && mod.mobManager().get(id).entity().position().distanceSquared(spot) < 100), "/bettermob spawn spawned no mob");
+            spawned.forEach(id -> world().entity(id).orElseThrow().remove());
+            force(spot, false);
+        });
+    }
+
     void rightClickRunsInteractOnce() {
         Position spot = chunkCenter(2070);
         force(spot, true);

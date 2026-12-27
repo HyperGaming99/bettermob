@@ -12,9 +12,10 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -107,7 +108,7 @@ public final class BetterMobFabricMod implements ModInitializer {
 
     private LiteralArgumentBuilder<CommandSourceStack> createCommandRoot(String name) {
         return Commands.literal(name)
-            .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+            .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
             .then(Commands.literal("reload")
                 .executes(context -> handleReload(context.getSource(), false))
                 .then(Commands.literal("verbose")
@@ -127,8 +128,8 @@ public final class BetterMobFabricMod implements ModInitializer {
                     return 1;
                 }))
             .then(Commands.literal("spawn")
-                .then(Commands.argument("mob", StringArgumentType.word())
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(mobRegistry.all().keySet(), builder))
+                .then(Commands.argument("mob", CommandCompatibility.word())
+                    .suggests(CommandCompatibility.suggestions(mobRegistry::suggest))
                     .executes(context -> {
                         CommandSourceStack source = context.getSource();
                         String mobId = StringArgumentType.getString(context, "mob");

@@ -46,6 +46,9 @@ jobs:
       - name: Test
         run: ./gradlew test
 
+      - name: Test on the newest supported Minecraft
+        run: ./gradlew :bettermob-fabric-26:runGameTest -Pminecraft26=26.4.1
+
       - name: Build
         run: ./gradlew clean build -x test
 
@@ -111,4 +114,4 @@ jobs:
           gh release delete dev-build --cleanup-tag --yes || true
           gh release create dev-build "$paper_asset" "$fabric_121_asset" "$fabric_26_asset" --prerelease --target "$GITHUB_SHA" \
             --title "Dev build" \
-            --notes "$(printf 'Automatic build of the `dev` branch at commit %s. Unstable, may contain unfinished features. This release is replaced on every push to dev.\n\n- **Paper / Folia**: `%s`\n- **Fabric (MC 1.21.11, Client & Server)**: `%s`\n- **Fabric (MC 26.x, Client & Server)**: `%s`\n\n' "$sha" "$paper_asset" "$fabric_121_asset" "$fabric_26_asset"; cat "$RUNNER_TEMP/commits.md")"
+            --notes "$(printf 'Automatic build of the `dev` branch at commit %s. Unstable, may contain unfinished features. This release is replaced on every push to dev.\n\n- **Paper / Folia**: `%s`\n- **Fabric (MC 1.21.11, Client & Server)**: `%s`\n- **Fabric (MC 26.3 to 26.4.1, Client & Server)**: `%s`\n\n' "$sha" "$paper_asset" "$fabric_121_asset" "$fabric_26_asset"; cat "$RUNNER_TEMP/commits.md")"
