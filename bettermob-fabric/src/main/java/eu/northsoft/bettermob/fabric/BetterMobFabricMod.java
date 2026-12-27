@@ -127,7 +127,7 @@ public final class BetterMobFabricMod implements ModInitializer {
                 }))
             .then(CommandManager.literal("spawn")
                 .then(CommandManager.argument("mob", StringArgumentType.word())
-                    .suggests((context, builder) -> net.minecraft.command.CommandSource.suggestMatching(mobRegistry.all().keySet(), builder))
+                    .suggests((context, builder) -> mobRegistry.suggest(builder))
                     .executes(context -> {
                         ServerCommandSource source = context.getSource();
                         String mobId = StringArgumentType.getString(context, "mob");

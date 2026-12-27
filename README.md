@@ -64,7 +64,7 @@
 | 🧰 **Tools** | `/bettermob test`, aggro lines, a live reload report, skill profiling, JSON schemas for editors. |
 | 🔌 **Developer API** | Custom mechanics, conditions, targeters, placeholders and a long list of events. |
 
-BetterMob runs on **Folia** and **Paper** as a plugin, and on **Fabric and Quilt (1.21.11 and 26.3)** as a mod (supporting both client singleplayer and dedicated server environments).
+BetterMob runs on **Folia** and **Paper** as a plugin, and on **Fabric and Quilt (1.21.11 and 26.3 to 26.4.1)** as a mod (supporting both client singleplayer and dedicated server environments).
 
 ### 🌐 Platform Feature Matrix
 

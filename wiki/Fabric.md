@@ -1,6 +1,6 @@
 # Fabric and Quilt
 
-This guide covers the Fabric mod for Minecraft **1.21.11** and **26.3**, including singleplayer and dedicated servers. Fabric support is still in early access; use a test world and keep a backup before upgrading a production server.
+This guide covers the Fabric mod for Minecraft **1.21.11**, **26.3**, **26.4** and **26.4.1**, including singleplayer and dedicated servers. Fabric support is still in early access; use a test world and keep a backup before upgrading a production server.
 
 For Paper or Folia, use the plugin JAR and follow [Installation](Installation). Do not put the Paper plugin JAR in a Fabric `mods/` folder.
 
@@ -10,15 +10,16 @@ For Paper or Folia, use the plugin JAR and follow [Installation](Installation). 
 |---|---:|---|---|
 | 1.21.11 | 21 | 0.141.6+1.21.11 | `bettermob-fabric-mc1.21-<version>.jar` |
 | 26.3 | 25 | 0.165.0+26.3 | `bettermob-fabric-mc26-<version>.jar` |
+| 26.4, 26.4.1 | 25 | 0.170.1+26.4.1 for the tests | The same `mc26` file |
 
-These are separate builds. Choose the file for the exact Minecraft line you run. Fabric Loader and Fabric API must also match that Minecraft version. The v1.3.0 release was built with Fabric Loader 0.20.1. Quilt users need the Quilt Loader and its Fabric API compatibility layer for the matching Minecraft version; check Quilt compatibility for that game build before deploying.
+There is one file for 1.21.11 and one for 26.3 to 26.4.1. Minecraft 26.4 and 26.4.1 need BetterMob v1.4.0 or a dev build; v1.3.0 stops there with an error, because Minecraft changed its command classes. Fabric API needs Fabric Loader 0.19.3 or newer on 26.3 and 0.20.0 or newer on 26.4 and 26.4.1; the tests run with 0.20.1. Fabric Loader and Fabric API must also match that Minecraft version. The v1.3.0 release was built with Fabric Loader 0.20.1. Quilt users need the Quilt Loader and its Fabric API compatibility layer for the matching Minecraft version; check Quilt compatibility for that game build before deploying.
 
 BetterMob is in early access on Fabric. [Feature parity](Feature-Parity) lists every trigger, mechanic, targeter and condition with its state on Paper and Fabric. The v1.3.0 release is the latest published release; the `dev` branch for v1.4.0 has additional Fabric mechanics that are not in v1.3.0 yet.
 
 ## Install
 
 1. Back up the world and stop the game or server.
-2. Install Fabric Loader for the Minecraft version in the support matrix. Use Java 21 for Minecraft 1.21.11 and Java 25 for Minecraft 26.3.
+2. Install Fabric Loader for the Minecraft version in the support matrix. Use Java 21 for Minecraft 1.21.11 and Java 25 for Minecraft 26.3 and newer.
 3. Install the matching Fabric API mod.
 4. Download the matching `bettermob-fabric-...jar` from the [GitHub Releases](https://github.com/HyperGaming99/bettermob/releases) page and put it in `mods/` next to Fabric API.
 5. Start the game or server once. BetterMob creates `config/bettermob/`, the `mobs/` and `skills/` folders, and sample mob definitions. Create `items/` and `droptables/` when you add files; `spawners.yml` and `config.yml` are optional.
@@ -201,7 +202,7 @@ BetterModel is the only optional mod BetterMob works with on Fabric. Without it,
 
 A mob without a `Model` line uses its own ID as the model ID. If there is no such model, nothing is logged, and BetterMob leaves models alone that another mod gave to it.
 
-Tested with BetterModel 2.2.0 on Minecraft 1.21.11 and 3.9.0 on 26.3. Both need Fabric Language Kotlin and Polymer.
+Tested with BetterModel 2.2.0 on Minecraft 1.21.11 and 3.9.0 on 26.3. Both need Fabric Language Kotlin and Polymer. Models are not tested on 26.4 and 26.4.1 yet, because there is no stable BetterModel release for them.
 
 ## Mob lifecycle
 
