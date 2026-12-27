@@ -3,6 +3,7 @@
 - [Home](Home)
 - [Installation](Installation)
 - [Fabric and Quilt](Fabric)
+- [Feature parity](Feature-Parity)
 - [Commands](Commands)
 - [Mobs](Mobs)
 - [Skills](Skills)

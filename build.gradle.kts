@@ -37,6 +37,7 @@ subprojects {
 
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
+        inputs.file(rootProject.file("wiki/Feature-Parity.md"))
     }
 }
 
