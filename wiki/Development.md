@@ -44,6 +44,8 @@ One of the tests keeps 30 mobs busy with timers, delays, hits, deaths, removals,
 BETTERMOB_SOAK_TICKS=72000 ./gradlew :bettermob-fabric:runGameTest :bettermob-fabric-26:runGameTest
 ```
 
+[Fabric performance](Fabric-Performance) explains how to measure the cost of mobs, skills and reloads.
+
 To run the game tests with BetterModel, put its Fabric JAR, Fabric Language Kotlin and Polymer for the same Minecraft version into `build/run/gameTest/mods/` of the Fabric module. The test for models then checks the real mod; without the JARs it checks that mobs work without it.
 
 `./gradlew build` runs the game tests too, `./gradlew test` does not. The steps are shared in `bettermob-fabric/src/shared/gametest/`; each Fabric module only adds a small class in `src/gametest/` that connects them to its Minecraft version.

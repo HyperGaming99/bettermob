@@ -4,6 +4,7 @@
 - [Installation](Installation)
 - [Fabric and Quilt](Fabric)
 - [Feature parity](Feature-Parity)
+- [Fabric performance](Fabric-Performance)
 - [Commands](Commands)
 - [Mobs](Mobs)
 - [Skills](Skills)
