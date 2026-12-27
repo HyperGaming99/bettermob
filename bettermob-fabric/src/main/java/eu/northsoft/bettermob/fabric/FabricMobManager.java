@@ -165,13 +165,13 @@ public final class FabricMobManager {
         });
 
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (hand != Hand.MAIN_HAND || !(entity instanceof LivingEntity living)) return ActionResult.PASS;
+            if (world.isClient() || hand != Hand.MAIN_HAND || !(entity instanceof LivingEntity)) return ActionResult.PASS;
             ActiveFabricMob mob = activeMobs.get(entity.getUuid());
             if (mob == null) return ActionResult.PASS;
             if (mob.definition().options != null && !mob.definition().options.interactable()) {
                 return ActionResult.FAIL;
             }
-            fire(mob, MobDefinition.SkillTrigger.Trigger.INTERACT, FabricAdapters.living(player));
+            if (hitResult != null) fire(mob, MobDefinition.SkillTrigger.Trigger.INTERACT, FabricAdapters.living(player));
             return ActionResult.PASS;
         });
 
