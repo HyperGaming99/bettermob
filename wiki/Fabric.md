@@ -146,6 +146,16 @@ ruins_guard:
 
 The mob ID must exist in `mobs/` or an enabled pack. A spawner waits until its chunks are loaded and a player is within range.
 
+`max` counts every living mob of the spawner, also those whose chunk is currently unloaded. The count is kept like this:
+
+| Case | What happens to the count |
+|---|---|
+| A chunk unloads and loads again | Unchanged. The mob carries the tag `bettermob.spawner.<id>` and is never counted twice |
+| The mob dies, despawns or is removed, also by its own `~onSpawn` skill | It is taken off the count at once |
+| `/bettermob reload` | Count and remaining interval are kept, also when the reload is rejected |
+| A spawner is removed from `spawners.yml` and added again later | Its mobs that are still in the world are searched by tag and counted before it spawns anything |
+| The server stops, or you switch the singleplayer world | The count is cleared and rebuilt from the tags as mobs load |
+
 ## Commands and reloads
 
 Fabric provides `/bettermob` and `/bm`:

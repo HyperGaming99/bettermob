@@ -80,6 +80,40 @@ class FabricSpawnerManagerTest {
     }
 
     @Test
+    void removedSpawnerIsForgottenAndCountsAgainWhenItReturns(@TempDir Path tempDir) throws IOException {
+        Path spawnersYml = writeSpawner(tempDir);
+        FabricSpawnerManager manager = new FabricSpawnerManager(new BetterMobFabricMod(), spawnersYml);
+        manager.load();
+        manager.track(UUID.randomUUID(), Set.of(FabricSpawnerManager.tagOf("graveyard_knight")));
+        manager.spawners().get("graveyard_knight").reconciled(true);
+
+        Files.writeString(spawnersYml, "");
+        manager.load();
+        assertTrue(manager.spawners().isEmpty());
+
+        writeSpawner(tempDir);
+        manager.load();
+        assertFalse(manager.spawners().get("graveyard_knight").reconciled());
+    }
+
+    @Test
+    void serverStopClearsRuntimeStateButKeepsDefinitions(@TempDir Path tempDir) throws IOException {
+        FabricSpawnerManager manager = new FabricSpawnerManager(new BetterMobFabricMod(), writeSpawner(tempDir));
+        manager.load();
+        FabricSpawnerManager.ActiveSpawner spawner = manager.spawners().get("graveyard_knight");
+        manager.track(UUID.randomUUID(), Set.of(FabricSpawnerManager.tagOf("graveyard_knight")));
+        spawner.nextSpawnTick(72_000);
+        spawner.reconciled(true);
+
+        manager.reset();
+
+        assertEquals(1, manager.spawners().size());
+        assertTrue(spawner.alive().isEmpty());
+        assertEquals(0, spawner.nextSpawnTick());
+        assertFalse(spawner.reconciled());
+    }
+
+    @Test
     void newSpawnerStartsUnreconciled(@TempDir Path tempDir) throws IOException {
         FabricSpawnerManager manager = new FabricSpawnerManager(new BetterMobFabricMod(), writeSpawner(tempDir));
         manager.load();

@@ -43,6 +43,15 @@ public final class FabricAdapters {
         return entity == null ? java.util.Set.of() : entity.getCommandTags();
     }
 
+    public static java.util.Set<java.util.UUID> livingWithTag(eu.northsoft.bettermob.platform.PlatformWorld world, String tag) {
+        var found = new java.util.HashSet<java.util.UUID>();
+        if (world == null || !(world.handle() instanceof net.minecraft.server.world.ServerWorld level)) return found;
+        for (Entity entity : level.iterateEntities()) {
+            if (entity instanceof LivingEntity && entity.isAlive() && entity.getCommandTags().contains(tag)) found.add(entity.getUuid());
+        }
+        return found;
+    }
+
     public static boolean entitiesLoaded(eu.northsoft.bettermob.platform.PlatformWorld world, double x, double z, int radius) {
         if (world == null || !(world.handle() instanceof net.minecraft.server.world.ServerWorld level)) return false;
         int chunkRadius = Math.max(0, radius) / 16 + 1;

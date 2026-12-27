@@ -134,6 +134,23 @@ public final class FabricSpawnerManager {
         LOGGER.info("Loaded {} spawner(s)", next.size());
     }
 
+    void reset() {
+        currentTick = 0;
+        for (ActiveSpawner spawner : spawners.values()) {
+            spawner.alive().clear();
+            spawner.nextSpawnTick(0);
+            spawner.reconciled(false);
+        }
+    }
+
+    private void reconcile(ActiveSpawner spawner) {
+        String tag = tagOf(spawner.definition().id());
+        for (PlatformWorld world : mod.platform().worlds()) {
+            spawner.alive().addAll(FabricAdapters.livingWithTag(world, tag));
+        }
+        spawner.reconciled(true);
+    }
+
     public void tick() {
         currentTick++;
         if (currentTick % 20 != 0 || spawners.isEmpty()) return;
@@ -145,7 +162,7 @@ public final class FabricSpawnerManager {
 
             if (!spawner.reconciled()) {
                 if (!FabricAdapters.entitiesLoaded(world, def.x(), def.z(), def.radius())) continue;
-                spawner.reconciled(true);
+                reconcile(spawner);
             }
 
             if (spawner.alive().size() >= def.max()) continue;
@@ -178,9 +195,9 @@ public final class FabricSpawnerManager {
                     mod.platform().model("bettermodel").get().attach(living, mobDef.modelId);
                 }
                 FabricAdapters.addTag(living, tagOf(def.id()));
-                mod.mobManager().register(living.uuid(), mobDef, living);
                 spawner.alive().add(living.uuid());
                 spawner.nextSpawnTick(currentTick + ((long) def.intervalSeconds() * 20));
+                mod.mobManager().register(living.uuid(), mobDef, living);
             }
         }
     }
