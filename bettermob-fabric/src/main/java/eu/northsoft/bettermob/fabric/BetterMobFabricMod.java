@@ -55,6 +55,7 @@ public final class BetterMobFabricMod implements ModInitializer {
 
     private void registerMechanics() {
         skillEngine.setWarningHandler(LOGGER::warn);
+        skillEngine.setErrorHandler(LOGGER::error);
         FabricNamedSkills.register(skillEngine, skillRegistry, platform.scheduler());
 
         skillEngine.registerMechanic("model", (ctx, target, params) -> {

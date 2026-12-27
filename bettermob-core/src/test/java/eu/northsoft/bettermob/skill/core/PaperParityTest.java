@@ -179,6 +179,18 @@ class PaperParityTest {
     }
 
     @Test
+    void failingMechanicIsReportedOnceAndDoesNotStopTheSkill() {
+        List<String> errors = new ArrayList<>();
+        engine.setErrorHandler((message, cause) -> errors.add(message + " " + cause.getMessage()));
+        engine.registerMechanic("broken", (ctx, target, params) -> {
+            throw new IllegalStateException("boom " + log.size());
+        });
+        engine.executeSteps(steps("broken", "hit", "broken", "hit"), context);
+        assertEquals(List.of("Boss", "Boss"), log);
+        assertEquals(List.of("Skill mechanic 'broken' failed boom 0"), errors);
+    }
+
+    @Test
     void skillDamageIsMarked() {
         run("damage{a=4} @target");
         assertEquals(List.of("damaged by skill: true"), near.received);

@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -43,6 +44,7 @@ public class CoreSkillEngine {
     private final Map<String, CoreSkillTargeter> targeters = new ConcurrentHashMap<>();
     private final Map<String, CoreSkillMechanic> mechanics = new ConcurrentHashMap<>();
     private Consumer<String> warningHandler = msg -> {};
+    private BiConsumer<String, Throwable> errorHandler = (message, cause) -> {};
     private DelayHandler delayHandler = (context, ticks, continuation) -> {};
     private SkillCaller skillCaller = (skillId, context, target, params) -> false;
     private final ThreadLocal<Integer> skillDepth = ThreadLocal.withInitial(() -> 0);
@@ -63,6 +65,10 @@ public class CoreSkillEngine {
 
     public void setWarningHandler(Consumer<String> warningHandler) {
         this.warningHandler = warningHandler != null ? warningHandler : msg -> {};
+    }
+
+    public void setErrorHandler(BiConsumer<String, Throwable> errorHandler) {
+        this.errorHandler = errorHandler != null ? errorHandler : (message, cause) -> {};
     }
 
     public void setDelayHandler(DelayHandler delayHandler) {
@@ -470,10 +476,18 @@ public class CoreSkillEngine {
         for (CoreSkillTarget target : targets) {
             Map<String, String> targetVars = target.entity() != null ? state.existingVariablesOf(target.entity().uuid()) : null;
             Map<String, String> resolved = Substitutions.resolveVariables(withArguments, context.variables(), casterVars, targetVars);
-            if (implementation != null) implementation.execute(context, target, resolved);
+            if (implementation != null) execute(mechanic.name(), implementation, context, target, resolved);
             else if (!skillCaller.call(mechanic.name(), context, target, resolved)) warnOnce("Unknown skill mechanic: " + mechanic.name());
         }
         return false;
+    }
+
+    private void execute(String name, CoreSkillMechanic mechanic, CoreSkillContext context, CoreSkillTarget target, Map<String, String> params) {
+        try {
+            mechanic.execute(context, target, params);
+        } catch (RuntimeException | LinkageError exception) {
+            if (warned.add(name + " failed: " + exception.getClass().getName())) errorHandler.accept("Skill mechanic '" + name + "' failed", exception);
+        }
     }
 
     private boolean passesInlineCondition(SkillStep.Mechanic mechanic, CoreSkillContext context) {
