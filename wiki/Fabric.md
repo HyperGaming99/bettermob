@@ -183,6 +183,20 @@ At server start there is no earlier state to keep, so BetterMob logs the same er
 
 There is no Fabric `/bettermob validate` command yet. Check the server log after startup and reload for parse errors, duplicate IDs, unknown item IDs and unsupported skill lines.
 
+## Mob lifecycle
+
+A BetterMob carries the tag `bettermob.mob.<id>`, so it stays a BetterMob after the world is saved and loaded. Skill state means cooldowns, the global cooldown, auras and entity variables.
+
+| Case | The mob | Its skill state |
+|---|---|---|
+| Death, `remove`, despawn | Taken off the list of active mobs | Cleared once the entity has left the world |
+| Chunk unload | Taken off the list | Cleared |
+| Chunk load, server start | Registered once, `~onLoad` runs once and the phase is restored without its start skills | Starts empty |
+| Change of dimension | Registered again in the new dimension, `~onLoad` runs | Kept |
+| Server stop | All mobs are taken off the list | Cleared |
+
+A `delay` that is still waiting when its mob dies or unloads is dropped.
+
 ## Moving a Paper setup to Fabric
 
 1. Stop both servers and back up the Paper world and `plugins/BetterMob/` folder.
