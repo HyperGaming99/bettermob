@@ -508,8 +508,7 @@ public class CoreSkillEngine {
     }
 
     private Map<String, String> resolveArguments(Map<String, String> params, Map<String, String> arguments) {
-        boolean needed = params.values().stream().anyMatch(value -> value.contains("<arg."));
-        if (!needed) return params;
+        if (!Arguments.mentions(params)) return params;
         Map<String, String> resolved = new java.util.LinkedHashMap<>();
         for (var entry : params.entrySet()) {
             resolved.put(entry.getKey(), Arguments.resolve(entry.getValue(), arguments,
