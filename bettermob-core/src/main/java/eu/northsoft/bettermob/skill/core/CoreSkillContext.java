@@ -11,8 +11,14 @@ public record CoreSkillContext(
         PlatformLivingEntity trigger,
         Position origin,
         Map<String, String> variables,
-        Map<String, String> arguments
+        Map<String, String> arguments,
+        boolean targetIsTrigger
 ) {
+    public CoreSkillContext(PlatformLivingEntity caster, PlatformLivingEntity trigger, Position origin,
+                            Map<String, String> variables, Map<String, String> arguments) {
+        this(caster, trigger, origin, variables, arguments, false);
+    }
+
     public CoreSkillContext(PlatformLivingEntity caster) {
         this(caster, null, caster != null ? caster.position() : null, new ConcurrentHashMap<>(), Map.of());
     }
@@ -22,10 +28,10 @@ public record CoreSkillContext(
     }
 
     public CoreSkillContext withTrigger(PlatformLivingEntity newTrigger) {
-        return new CoreSkillContext(caster, newTrigger, origin, variables, arguments);
+        return new CoreSkillContext(caster, newTrigger, origin, variables, arguments, true);
     }
 
     public CoreSkillContext withArguments(Map<String, String> newArguments) {
-        return new CoreSkillContext(caster, trigger, origin, variables, newArguments);
+        return new CoreSkillContext(caster, trigger, origin, variables, newArguments, targetIsTrigger);
     }
 }

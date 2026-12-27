@@ -81,16 +81,19 @@ public final class FabricWorld implements PlatformWorld {
     }
 
     @Override
+    public boolean breakBlock(int x, int y, int z) {
+        return world.breakBlock(new BlockPos(x, y, z), true);
+    }
+
+    @Override
     public void playSound(Position position, String soundKey, float volume, float pitch) {
         if (soundKey == null) return;
         String normalized = soundKey.toLowerCase(java.util.Locale.ROOT);
         if (!normalized.contains(":")) normalized = "minecraft:" + normalized;
         net.minecraft.util.Identifier id = net.minecraft.util.Identifier.tryParse(normalized);
         if (id == null) return;
-        net.minecraft.sound.SoundEvent soundEvent = Registries.SOUND_EVENT.get(id);
-        if (soundEvent != null) {
-            world.playSound(null, position.x(), position.y(), position.z(), soundEvent, net.minecraft.sound.SoundCategory.HOSTILE, volume, pitch);
-        }
+        net.minecraft.sound.SoundEvent soundEvent = Registries.SOUND_EVENT.getOptionalValue(id).orElseGet(() -> net.minecraft.sound.SoundEvent.of(id));
+        world.playSound(null, position.x(), position.y(), position.z(), soundEvent, net.minecraft.sound.SoundCategory.HOSTILE, volume, pitch);
     }
 
     @Override

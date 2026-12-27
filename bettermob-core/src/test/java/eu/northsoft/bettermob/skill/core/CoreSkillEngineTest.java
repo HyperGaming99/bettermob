@@ -188,7 +188,7 @@ class CoreSkillEngineTest {
             if (tgt.entity() != null) hitEntities.add(tgt.entity());
         });
 
-        SkillStep step = SkillStep.parse("record_hit{} @eir{r=5}");
+        SkillStep step = SkillStep.parse("record_hit{} @eir{r=5;conditions=[ - isCaster{} false ]}");
         engine.executeStep(step, context);
 
         assertEquals(1, hitEntities.size());

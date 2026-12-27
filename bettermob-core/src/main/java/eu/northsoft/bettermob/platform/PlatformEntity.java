@@ -34,6 +34,10 @@ public interface PlatformEntity {
 
     void remove();
 
+    default String name() {
+        return customName() != null ? customName() : typeKey();
+    }
+
     default String customName() {
         return null;
     }
