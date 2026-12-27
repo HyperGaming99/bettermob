@@ -12,6 +12,14 @@ public interface ModelService {
 
     boolean available();
 
+    default String problem() {
+        return available() ? null : id() + " is not available";
+    }
+
+    default boolean isShown(Object model) {
+        return model != null;
+    }
+
     boolean hasModel(String modelId);
 
     /** Attaches the model; {@code null} if unavailable or unknown. */

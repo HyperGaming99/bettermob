@@ -19,6 +19,8 @@ public final class ActiveFabricMob {
     private int ticksAlive;
     private int currentPhaseIndex = -1;
     private double lastHealth;
+    private String modelId;
+    private Object model;
 
     public ActiveFabricMob(UUID uuid, MobDefinition definition, PlatformLivingEntity entity) {
         this.uuid = uuid;
@@ -35,12 +37,15 @@ public final class ActiveFabricMob {
         return definition;
     }
 
-    public void updateDefinition(MobDefinition newDefinition, BetterMobFabricMod mod) {
+    public void updateDefinition(MobDefinition newDefinition, FabricModels models) {
         if (newDefinition == null) return;
         boolean wasInPhase = currentPhase() != null;
+        boolean newModel = newDefinition.modelId != null && !newDefinition.modelId.equals(definition.modelId);
         this.definition = newDefinition;
         this.currentPhaseIndex = selectPhase();
-        if (entity != null && (wasInPhase || currentPhase() != null)) applyPhaseLook(mod);
+        if (entity == null) return;
+        if (newModel) showModel(newDefinition.modelId, models);
+        if (wasInPhase || currentPhase() != null) applyPhaseLook(models);
     }
 
     public PlatformLivingEntity entity() {
@@ -90,18 +95,18 @@ public final class ActiveFabricMob {
         return !definition.hasPhases() || entity == null ? -1 : MobPhase.select(definition.phases, entity.health(), entity.maxHealth());
     }
 
-    public void restorePhase(BetterMobFabricMod mod) {
+    public void restorePhase(FabricModels models) {
         if (!definition.hasPhases() || entity == null || !entity.isValid()) return;
         currentPhaseIndex = selectPhase();
-        if (currentPhase() != null) applyPhaseLook(mod);
+        if (currentPhase() != null) applyPhaseLook(models);
     }
 
-    public void checkPhases(CoreSkillEngine engine, BetterMobFabricMod mod) {
+    public void checkPhases(CoreSkillEngine engine, FabricModels models) {
         if (!definition.hasPhases() || entity == null || !entity.isValid()) return;
         int previous = currentPhaseIndex;
         currentPhaseIndex = selectPhase();
         if (currentPhaseIndex == previous) return;
-        applyPhaseLook(mod);
+        applyPhaseLook(models);
         if (currentPhaseIndex < previous) return;
         MobPhase entered = currentPhase();
         CoreSkillContext context = new CoreSkillContext(entity);
@@ -109,7 +114,7 @@ public final class ActiveFabricMob {
         for (var trigger : entered.triggersOf(MobDefinition.SkillTrigger.Trigger.PHASE)) engine.executeStep(trigger.step(), context);
     }
 
-    private void applyPhaseLook(BetterMobFabricMod mod) {
+    private void applyPhaseLook(FabricModels models) {
         MobPhase phase = currentPhase();
         String display = phase != null && phase.display() != null ? phase.display() : definition.displayName;
         if (display != null && !display.isBlank()) {
@@ -118,8 +123,24 @@ public final class ActiveFabricMob {
         }
         boolean modelChanges = definition.phases.stream().anyMatch(value -> value.model() != null);
         String model = phase != null && phase.model() != null ? phase.model() : definition.modelId;
-        if (modelChanges && model != null && mod != null && mod.platform() != null) {
-            mod.platform().model("bettermodel").ifPresent(service -> service.attach(entity, model));
+        if (modelChanges) showModel(model, models);
+    }
+
+    void showModel(String wanted, FabricModels models) {
+        if (wanted == null || (wanted.equals(modelId) && model != null)) return;
+        Object previous = model;
+        modelId = wanted;
+        model = models.attach(entity, wanted);
+        if (previous != null && previous != model) models.detach(entity, previous, model != null);
+    }
+
+    void refreshModel(FabricModels models) {
+        if (modelId == null || (model != null && models.isShown(model))) return;
+        if (model != null) {
+            models.detach(entity, model, false);
+            model = null;
         }
+        showModel(modelId, models);
+        if (model == null && !modelId.equalsIgnoreCase(definition.id)) models.explain(modelId);
     }
 }

@@ -191,9 +191,6 @@ public final class FabricSpawnerManager {
                     living.maxHealth(mobDef.health);
                     living.health(mobDef.health);
                 }
-                if (mod.platform().model("bettermodel").isPresent() && mobDef.modelId != null) {
-                    mod.platform().model("bettermodel").get().attach(living, mobDef.modelId);
-                }
                 FabricAdapters.addTag(living, tagOf(def.id()));
                 spawner.alive().add(living.uuid());
                 spawner.nextSpawnTick(currentTick + ((long) def.intervalSeconds() * 20));
