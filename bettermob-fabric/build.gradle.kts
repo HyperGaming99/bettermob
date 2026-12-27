@@ -15,6 +15,23 @@ sourceSets {
     }
 }
 
+fabricApi {
+    configureTests {
+        createSourceSet.set(true)
+        modId.set("bettermob-gametest")
+        enableClientGameTests.set(false)
+    }
+}
+
+sourceSets.named("gametest") {
+    java.srcDir("src/shared/gametest")
+}
+
+tasks.named("runGameTest") {
+    val world = layout.buildDirectory.dir("run/gameTest/world").get().asFile
+    doFirst { world.deleteRecursively() }
+}
+
 dependencies {
     "minecraft"("com.mojang:minecraft:1.21.11")
     "mappings"("net.fabricmc:yarn:1.21.11+build.6:v2")

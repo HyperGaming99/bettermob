@@ -23,6 +23,23 @@ tasks.withType<JavaCompile>().configureEach {
     options.release.set(25)
 }
 
+fabricApi {
+    configureTests {
+        createSourceSet.set(true)
+        modId.set("bettermob-gametest")
+        enableClientGameTests.set(false)
+    }
+}
+
+sourceSets.named("gametest") {
+    java.srcDir("../bettermob-fabric/src/shared/gametest")
+}
+
+tasks.named("runGameTest") {
+    val world = layout.buildDirectory.dir("run/gameTest/world").get().asFile
+    doFirst { world.deleteRecursively() }
+}
+
 dependencies {
     "minecraft"("com.mojang:minecraft:26.3")
     "implementation"("net.fabricmc:fabric-loader:0.20.1")

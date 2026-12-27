@@ -216,6 +216,10 @@ public final class BetterMobFabricMod implements ModInitializer {
         return skillRegistry;
     }
 
+    CoreSkillEngine skillEngine() {
+        return skillEngine;
+    }
+
     public FabricMobManager mobManager() {
         return mobManager;
     }
