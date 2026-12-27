@@ -9,6 +9,9 @@ import eu.northsoft.bettermob.model.ModelEngineHook;
 import eu.northsoft.bettermob.skill.SkillContext;
 import eu.northsoft.bettermob.skill.SkillEngine;
 import eu.northsoft.bettermob.skill.SkillStep;
+import eu.northsoft.bettermob.skill.Target;
+import eu.northsoft.bettermob.skill.mechanic.HealMechanic;
+import eu.northsoft.bettermob.skill.mechanic.MechanicCall;
 import eu.northsoft.bettermob.util.Tasks;
 import io.papermc.paper.registry.RegistryAccess;
 import org.bukkit.Bukkit;
@@ -19,6 +22,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -124,6 +128,13 @@ class MobPhaseLifecycleTest {
                         MobDefinition.SkillTrigger.parse("sound{s=base_timer} @self ~onTimer:20"),
                         MobDefinition.SkillTrigger.parse("sound{s=base_move} @self ~onMove:5")), null, null, null,
                 config.getStringList("Equipment"), null, null, null, MobPhase.parse(new eu.northsoft.bettermob.paper.PaperConfigSection(config), message -> fail(message)));
+    }
+
+    @Test
+    void healMechanicFiresTheRegainHealthEvent() {
+        new HealMechanic().execute(new MechanicCall(null, SkillContext.of(entity), Target.ofEntity(entity), Map.of("a", "3"), "Boss"));
+        verify(entity).heal(3.0, EntityRegainHealthEvent.RegainReason.CUSTOM);
+        verify(entity, never()).setHealth(anyDouble());
     }
 
     @Test
