@@ -10,6 +10,7 @@ import eu.northsoft.bettermob.platform.YamlConfig;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import java.util.ArrayDeque;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -147,6 +148,14 @@ abstract class GameScript {
         PlatformEntity joinPlayer();
 
         void rightClick(PlatformEntity player, PlatformEntity target);
+
+        void setGamemaster(PlatformEntity player, boolean gamemaster);
+
+        String sentCommandTree(PlatformEntity player);
+
+        void askForSuggestions(PlatformEntity player, String command);
+
+        Collection<String> sentSuggestions(PlatformEntity player);
 
         void check(boolean condition, String message);
 
