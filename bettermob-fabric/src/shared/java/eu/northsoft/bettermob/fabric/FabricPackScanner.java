@@ -2,6 +2,7 @@ package eu.northsoft.bettermob.fabric;
 
 import eu.northsoft.bettermob.platform.ConfigSection;
 import eu.northsoft.bettermob.platform.YamlConfig;
+import eu.northsoft.bettermob.util.ReloadError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public final class FabricPackScanner {
     private static final Logger LOGGER = LoggerFactory.getLogger("bettermob");
@@ -34,6 +36,20 @@ public final class FabricPackScanner {
 
     public File packsFolder() {
         return packsFolder;
+    }
+
+    String nameOf(File file) {
+        return dataFolder.relativize(file.toPath()).toString().replace(File.separatorChar, '/');
+    }
+
+    void checkConfig(Consumer<ReloadError> errors) {
+        File configFile = dataFolder.resolve("config.yml").toFile();
+        if (!configFile.exists()) return;
+        try {
+            YamlConfig.load(configFile);
+        } catch (Exception exception) {
+            errors.accept(ReloadError.of(configFile.getName(), "", exception));
+        }
     }
 
     public List<File> foldersFor(String name) {

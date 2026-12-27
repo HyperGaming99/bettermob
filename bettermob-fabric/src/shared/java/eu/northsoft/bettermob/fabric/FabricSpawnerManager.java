@@ -1,22 +1,23 @@
 package eu.northsoft.bettermob.fabric;
 
 import eu.northsoft.bettermob.mob.MobDefinition;
-import eu.northsoft.bettermob.platform.ConfigSection;
 import eu.northsoft.bettermob.platform.PlatformWorld;
 import eu.northsoft.bettermob.platform.Position;
-import eu.northsoft.bettermob.platform.YamlConfig;
 import eu.northsoft.bettermob.spawner.SpawnerDefinition;
+import eu.northsoft.bettermob.util.ReloadError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 
 public final class FabricSpawnerManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("bettermob");
@@ -59,7 +60,7 @@ public final class FabricSpawnerManager {
 
     private final BetterMobFabricMod mod;
     private final Path configFile;
-    private final Map<String, ActiveSpawner> spawners = new ConcurrentHashMap<>();
+    private volatile Map<String, ActiveSpawner> spawners = Map.of();
     private volatile Map<String, String> fingerprints = Map.of();
     private long currentTick = 0;
 
@@ -105,37 +106,49 @@ public final class FabricSpawnerManager {
     }
 
     public void load() {
-        Map<String, ActiveSpawner> previous = new java.util.HashMap<>(spawners);
-        spawners.clear();
-        Map<String, String> prints = new java.util.LinkedHashMap<>();
-        File file = configFile.toFile();
-        if (!file.exists()) {
-            this.fingerprints = prints;
-            return;
-        }
-        try {
-            ConfigSection root = YamlConfig.load(file);
-            for (String id : root.getKeys(false)) {
-                ConfigSection sec = root.getConfigurationSection(id);
-                SpawnerDefinition def = SpawnerDefinition.read(id, sec);
-                if (def != null) {
-                    String lower = id.toLowerCase(java.util.Locale.ROOT);
-                    ActiveSpawner spawner = new ActiveSpawner(def);
-                    ActiveSpawner old = previous.get(lower);
-                    if (old != null) {
-                        spawner.alive().addAll(old.alive());
-                        spawner.nextSpawnTick(old.nextSpawnTick());
-                        spawner.reconciled(old.reconciled());
-                    }
-                    spawners.put(lower, spawner);
-                    prints.put(lower, eu.northsoft.bettermob.util.ReloadDiff.fingerprint(sec));
-                }
+        apply(read(error -> LOGGER.error("Failed to load {}", error)));
+    }
+
+    FabricDefinitions<SpawnerDefinition> read(Consumer<ReloadError> errors) {
+        return FabricDefinitions.readFile(configFile.toFile(), (id, section, fieldError) -> {
+            SpawnerDefinition definition = SpawnerDefinition.read(id, section);
+            if (definition == null) fieldError.accept(section.getString("mob") == null ? "mob" : "world", "is required");
+            return definition;
+        }, errors);
+    }
+
+    void apply(FabricDefinitions<SpawnerDefinition> definitions) {
+        Map<String, ActiveSpawner> next = new LinkedHashMap<>();
+        definitions.values().forEach((id, definition) -> {
+            ActiveSpawner spawner = new ActiveSpawner(definition);
+            ActiveSpawner old = spawners.get(id);
+            if (old != null) {
+                spawner.alive().addAll(old.alive());
+                spawner.nextSpawnTick(old.nextSpawnTick());
+                spawner.reconciled(old.reconciled());
             }
-            this.fingerprints = prints;
-            LOGGER.info("Loaded {} spawner(s) from {}", spawners.size(), file.getName());
-        } catch (Exception e) {
-            LOGGER.error("Failed to load spawners from {}: {}", file.getPath(), e.getMessage());
+            next.put(id, spawner);
+        });
+        spawners = Collections.unmodifiableMap(next);
+        fingerprints = definitions.fingerprints();
+        LOGGER.info("Loaded {} spawner(s)", next.size());
+    }
+
+    void reset() {
+        currentTick = 0;
+        for (ActiveSpawner spawner : spawners.values()) {
+            spawner.alive().clear();
+            spawner.nextSpawnTick(0);
+            spawner.reconciled(false);
         }
+    }
+
+    private void reconcile(ActiveSpawner spawner) {
+        String tag = tagOf(spawner.definition().id());
+        for (PlatformWorld world : mod.platform().worlds()) {
+            spawner.alive().addAll(FabricAdapters.livingWithTag(world, tag));
+        }
+        spawner.reconciled(true);
     }
 
     public void tick() {
@@ -149,7 +162,7 @@ public final class FabricSpawnerManager {
 
             if (!spawner.reconciled()) {
                 if (!FabricAdapters.entitiesLoaded(world, def.x(), def.z(), def.radius())) continue;
-                spawner.reconciled(true);
+                reconcile(spawner);
             }
 
             if (spawner.alive().size() >= def.max()) continue;
@@ -182,9 +195,9 @@ public final class FabricSpawnerManager {
                     mod.platform().model("bettermodel").get().attach(living, mobDef.modelId);
                 }
                 FabricAdapters.addTag(living, tagOf(def.id()));
-                mod.mobManager().register(living.uuid(), mobDef, living);
                 spawner.alive().add(living.uuid());
                 spawner.nextSpawnTick(currentTick + ((long) def.intervalSeconds() * 20));
+                mod.mobManager().register(living.uuid(), mobDef, living);
             }
         }
     }

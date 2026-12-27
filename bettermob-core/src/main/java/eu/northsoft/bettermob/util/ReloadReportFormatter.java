@@ -14,6 +14,7 @@ public final class ReloadReportFormatter {
     }
 
     public static List<String> format(ReloadReport report, boolean verbose, boolean german) {
+        if (report != null && report.isRejected()) return formatRejected(report.errors(), verbose, german);
         List<String> lines = new ArrayList<>();
         lines.add(german ? "§aBetterMob neu geladen." : "§aBetterMob reloaded.");
 
@@ -50,6 +51,16 @@ public final class ReloadReportFormatter {
             }
         }
 
+        return lines;
+    }
+
+    private static List<String> formatRejected(List<ReloadError> errors, boolean verbose, boolean german) {
+        List<String> lines = new ArrayList<>();
+        lines.add(german ? "§cBetterMob wurde nicht neu geladen: " + errors.size() + " Fehler. Der letzte gültige Stand bleibt aktiv."
+                : "§cBetterMob was not reloaded: " + errors.size() + " error(s). The last valid state stays active.");
+        List<ReloadError> shown = verbose || errors.size() <= DIFF_IDS_SHOWN ? errors : errors.subList(0, DIFF_IDS_SHOWN);
+        for (ReloadError error : shown) lines.add("§8  ! §7" + error);
+        if (shown.size() < errors.size()) lines.add("§8  (+" + (errors.size() - shown.size()) + ")");
         return lines;
     }
 

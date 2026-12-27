@@ -40,4 +40,19 @@ class ReloadReportFormatterTest {
         assertTrue(lines.contains("§71 lebende Mobs nutzen eine geänderte Mob-Definition."));
         assertTrue(lines.contains("§72 lebende Mobs werden auf die neue Definition umgestellt."));
     }
+
+    @Test
+    void formatsRejectedReport() {
+        List<ReloadError> errors = java.util.stream.IntStream.range(0, 7)
+                .mapToObj(i -> new ReloadError("mobs/m" + i + ".yml", "m" + i + ".Type", "missing or invalid"))
+                .toList();
+        ReloadReport report = ReloadReport.rejected(errors);
+
+        List<String> lines = ReloadReportFormatter.format(report, false, false);
+        assertEquals("§cBetterMob was not reloaded: 7 error(s). The last valid state stays active.", lines.get(0));
+        assertEquals("§8  ! §7mobs/m0.yml [m0.Type]: missing or invalid", lines.get(1));
+        assertEquals("§8  (+2)", lines.get(6));
+        assertEquals(7, lines.size());
+        assertEquals(8, ReloadReportFormatter.format(report, true, true).size());
+    }
 }

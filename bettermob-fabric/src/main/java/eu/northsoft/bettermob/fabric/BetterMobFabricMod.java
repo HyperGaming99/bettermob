@@ -5,13 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import eu.northsoft.bettermob.drop.DropTable;
 import eu.northsoft.bettermob.mob.MobDefinition;
 import eu.northsoft.bettermob.platform.Position;
-import eu.northsoft.bettermob.skill.Arguments;
-import eu.northsoft.bettermob.skill.Params;
 import eu.northsoft.bettermob.skill.core.CoreSkillEngine;
-import eu.northsoft.bettermob.skill.core.CoreSkillContext;
-import eu.northsoft.bettermob.skill.core.CoreSkillTarget;
-import eu.northsoft.bettermob.skill.SkillDefinition;
-import eu.northsoft.bettermob.util.ReloadDiff;
 import eu.northsoft.bettermob.util.ReloadReport;
 import eu.northsoft.bettermob.util.ReloadReportFormatter;
 import net.fabricmc.api.ModInitializer;
@@ -26,9 +20,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 
 public final class BetterMobFabricMod implements ModInitializer {
     public static final String MOD_ID = "bettermob";
@@ -64,29 +55,7 @@ public final class BetterMobFabricMod implements ModInitializer {
 
     private void registerMechanics() {
         skillEngine.setWarningHandler(LOGGER::warn);
-        skillEngine.setDelayHandler((context, ticks, continuation) -> {
-            if (context.caster() == null) {
-                platform.scheduler().runGlobal(continuation);
-            } else {
-                platform.scheduler().runLater(context.caster(), ticks, continuation);
-            }
-        });
-
-        skillEngine.registerMechanic("skill", (context, target, params) -> runSkill(params, context, target));
-        skillEngine.registerMechanic("randomskill", (context, target, params) -> {
-            String skills = Params.firstParam(params, "s", "skills", "skill");
-            if (skills == null) return;
-            String[] ids = Params.stripQuotes(skills).split(",");
-            if (ids.length == 0) return;
-            runSkill(Params.without(params, "s"), context, target, ids[ThreadLocalRandom.current().nextInt(ids.length)].trim());
-        });
-        skillEngine.registerMechanic("sudoskill", (context, target, params) -> {
-            if (!(target.entity() instanceof eu.northsoft.bettermob.platform.PlatformLivingEntity executor)) return;
-            String id = Params.firstParam(params, "s", "skill", "skills");
-            if (id == null) return;
-            var child = new CoreSkillContext(executor, context.caster(), target.position(), new ConcurrentHashMap<>(), Arguments.from(params));
-            runNamedSkill(Params.stripQuotes(id).trim(), child);
-        });
+        FabricNamedSkills.register(skillEngine, skillRegistry, platform.scheduler());
 
         skillEngine.registerMechanic("model", (ctx, target, params) -> {
             String modelId = params.getOrDefault("mid", params.get("m"));
@@ -207,36 +176,14 @@ public final class BetterMobFabricMod implements ModInitializer {
     private int handleReload(ServerCommandSource source, boolean verbose) {
         ReloadReport report = reloadAll();
         for (String line : ReloadReportFormatter.format(report, verbose)) {
-            source.sendFeedback(() -> Text.literal(line), true);
+            if (report.isRejected()) source.sendError(Text.literal(line));
+            else source.sendFeedback(() -> Text.literal(line), true);
         }
-        return 1;
+        return report.isRejected() ? 0 : 1;
     }
 
     public ReloadReport reloadAll() {
-        var beforeMobs = mobRegistry.fingerprints();
-        var beforeItems = itemRegistry.fingerprints();
-        var beforeDrops = dropRegistry.fingerprints();
-        var beforeSkills = skillRegistry.fingerprints();
-        var beforeSpawners = spawnerManager.fingerprints();
-
-        itemRegistry.load();
-        dropRegistry.load();
-        skillRegistry.load();
-        mobRegistry.load();
-        spawnerManager.load();
-
-        Map<String, ReloadDiff> diffs = new java.util.LinkedHashMap<>();
-        ReloadDiff mobDiff = ReloadDiff.of(beforeMobs, mobRegistry.fingerprints());
-        diffs.put("mobs", mobDiff);
-        diffs.put("skills", ReloadDiff.of(beforeSkills, skillRegistry.fingerprints()));
-        diffs.put("items", ReloadDiff.of(beforeItems, itemRegistry.fingerprints()));
-        diffs.put("droptables", ReloadDiff.of(beforeDrops, dropRegistry.fingerprints()));
-        diffs.put("spawners", ReloadDiff.of(beforeSpawners, spawnerManager.fingerprints()));
-
-        int affected = mobManager.livingOf(new java.util.HashSet<>(mobDiff.changed()));
-        int updated = mobManager.reloadLiving(mobRegistry);
-
-        return new ReloadReport(updated, diffs, affected);
+        return FabricReload.run(packScanner, itemRegistry, dropRegistry, skillRegistry, mobRegistry, spawnerManager, mobManager);
     }
 
     public static BetterMobFabricMod instance() {
@@ -267,46 +214,15 @@ public final class BetterMobFabricMod implements ModInitializer {
         return skillRegistry;
     }
 
+    CoreSkillEngine skillEngine() {
+        return skillEngine;
+    }
+
     public FabricMobManager mobManager() {
         return mobManager;
     }
 
     public FabricSpawnerManager spawnerManager() {
         return spawnerManager;
-    }
-
-    private void runSkill(Map<String, String> params, CoreSkillContext context, CoreSkillTarget target) {
-        String id = Params.firstParam(params, "s", "skill", "skills");
-        if (id == null) return;
-        String skillId = Params.stripQuotes(id).trim();
-        CoreSkillContext child = context;
-        if (target.entity() instanceof eu.northsoft.bettermob.platform.PlatformLivingEntity living
-                && context.caster() != null && !living.uuid().equals(context.caster().uuid())) {
-            child = context.withTrigger(living);
-        }
-        child = child.withArguments(Arguments.from(params));
-        if (skillId.startsWith("[")) {
-            skillEngine.executeInline(skillId, child);
-            return;
-        }
-        runNamedSkill(skillId, child);
-    }
-
-    private void runSkill(Map<String, String> params, CoreSkillContext context, CoreSkillTarget target, String id) {
-        CoreSkillContext child = context;
-        if (target.entity() instanceof eu.northsoft.bettermob.platform.PlatformLivingEntity living
-                && context.caster() != null && !living.uuid().equals(context.caster().uuid())) {
-            child = context.withTrigger(living);
-        }
-        runNamedSkill(id, child.withArguments(Arguments.from(params)));
-    }
-
-    private void runNamedSkill(String id, CoreSkillContext context) {
-        SkillDefinition skill = skillRegistry.get(id);
-        if (skill == null) {
-            LOGGER.warn("Skill '{}' is not registered", id);
-            return;
-        }
-        skillEngine.executeSkill(skill, context);
     }
 }

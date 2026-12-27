@@ -2,11 +2,8 @@ package eu.northsoft.bettermob.fabric;
 
 import eu.northsoft.bettermob.mob.MobDefinition;
 import eu.northsoft.bettermob.mob.MobDefinitionParser;
-import eu.northsoft.bettermob.pack.YamlFiles;
 import eu.northsoft.bettermob.platform.ConfigSection;
-import eu.northsoft.bettermob.platform.YamlConfig;
-import eu.northsoft.bettermob.util.Duplicates;
-import eu.northsoft.bettermob.util.ReloadDiff;
+import eu.northsoft.bettermob.util.ReloadError;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,11 +13,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * Manages loading and caching of MobDefinitions from flat folders and packs.
@@ -30,11 +26,10 @@ public final class FabricMobRegistry {
 
     private final FabricPackScanner packScanner;
     private final Path mobsDir;
-    private final Map<String, MobDefinition> mobs = new ConcurrentHashMap<>();
-    private volatile Map<String, String> fingerprints = Map.of();
+    private volatile FabricDefinitions<MobDefinition> active = FabricDefinitions.empty();
 
     public Map<String, String> fingerprints() {
-        return fingerprints;
+        return active.fingerprints();
     }
 
     public FabricMobRegistry() {
@@ -70,48 +65,27 @@ public final class FabricMobRegistry {
 
     public void load() {
         ensureDefaultTemplates();
-        Map<String, MobDefinition> loaded = new LinkedHashMap<>();
-        Map<String, String> prints = new LinkedHashMap<>();
-        Duplicates duplicates = new Duplicates();
-
-        for (File sourceFolder : packScanner.foldersFor("mobs")) {
-            for (File file : YamlFiles.collect(sourceFolder)) {
-                loadFile(file, sourceFolder.getPath(), loaded, prints, duplicates);
-            }
-        }
-
-        duplicates.report((dup, folder, count) ->
-                LOGGER.warn("Duplicate mob ID '{}' found in {} (count: {})", dup, folder, count));
-
-        mobs.clear();
-        mobs.putAll(loaded);
-        fingerprints = prints;
-        LOGGER.info("Loaded {} BetterMob definition(s)", mobs.size());
+        apply(read(error -> LOGGER.error("Failed to load {}", error)));
     }
 
-    private void loadFile(File file, String sourceFolder, Map<String, MobDefinition> target, Map<String, String> prints, Duplicates duplicates) {
-        String fileName = file.getName();
-        int dot = fileName.lastIndexOf('.');
-        String fileId = dot > 0 ? fileName.substring(0, dot) : fileName;
+    FabricDefinitions<MobDefinition> read(Consumer<ReloadError> errors) {
+        return FabricDefinitions.readFolders(packScanner, "mobs", FabricMobRegistry::sections, FabricMobRegistry::parse, errors);
+    }
 
-        try {
-            ConfigSection root = YamlConfig.load(file);
-            Map<String, ConfigSection> sections = MobDefinitionParser.extractSections(fileId, root);
-            for (Map.Entry<String, ConfigSection> entry : sections.entrySet()) {
-                String id = entry.getKey().toLowerCase(Locale.ROOT);
-                if (target.containsKey(id)) {
-                    duplicates.add(id, sourceFolder);
-                    continue;
-                }
-                MobDefinition def = MobDefinitionParser.parse(id, entry.getValue(), LOGGER::warn);
-                if (def != null) {
-                    target.put(id, def);
-                    prints.put(id, ReloadDiff.fingerprint(entry.getValue()));
-                }
-            }
-        } catch (Exception e) {
-            LOGGER.error("Failed to parse mob file {}", file, e);
-        }
+    void apply(FabricDefinitions<MobDefinition> definitions) {
+        active = definitions;
+        LOGGER.info("Loaded {} BetterMob definition(s)", definitions.values().size());
+    }
+
+    private static Map<String, ConfigSection> sections(String fileId, ConfigSection root) {
+        boolean manyMobs = !root.contains("Type") && root.getKeys(false).size() > 1;
+        return manyMobs ? FabricDefinitions.topLevel(fileId, root) : MobDefinitionParser.extractSections(fileId, root);
+    }
+
+    private static MobDefinition parse(String id, ConfigSection section, BiConsumer<String, String> fieldError) {
+        MobDefinition definition = MobDefinitionParser.parse(id.toLowerCase(Locale.ROOT), section, LOGGER::warn);
+        if (definition == null) fieldError.accept("Type", "missing or invalid");
+        return definition;
     }
 
     private void ensureDefaultTemplates() {
@@ -141,11 +115,10 @@ public final class FabricMobRegistry {
     }
 
     public MobDefinition get(String id) {
-        if (id == null) return null;
-        return mobs.get(id.toLowerCase(Locale.ROOT));
+        return active.get(id);
     }
 
     public Map<String, MobDefinition> all() {
-        return Collections.unmodifiableMap(mobs);
+        return active.values();
     }
 }

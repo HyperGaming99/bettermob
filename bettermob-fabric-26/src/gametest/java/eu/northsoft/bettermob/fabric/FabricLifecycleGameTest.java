@@ -1,0 +1,60 @@
+package eu.northsoft.bettermob.fabric;
+
+import eu.northsoft.bettermob.platform.PlatformEntity;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+
+import java.util.function.Consumer;
+
+public final class FabricLifecycleGameTest {
+    private static final int MAX_TICKS = 1_000_000;
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void deadMobLeavesNoState(GameTestHelper context) {
+        play(context, LifecycleScenario::deadMobLeavesNoState);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void chunkReloadRegistersMobOnce(GameTestHelper context) {
+        play(context, LifecycleScenario::chunkReloadRegistersMobOnce);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void dimensionChangeKeepsMobAndState(GameTestHelper context) {
+        play(context, LifecycleScenario::dimensionChangeKeepsMobAndState);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void spawnerKeepsItsLimit(GameTestHelper context) {
+        play(context, LifecycleScenario::spawnerKeepsItsLimit);
+    }
+
+    private static void play(GameTestHelper context, Consumer<LifecycleScenario> script) {
+        LifecycleScenario scenario = new LifecycleScenario(new Server(context));
+        script.accept(scenario);
+        context.onEachTick(scenario::tick);
+    }
+
+    private record Server(GameTestHelper context) implements LifecycleScenario.GameServer {
+        @Override
+        public void forceChunk(int chunkX, int chunkZ, boolean forced) {
+            context.getLevel().setChunkForced(chunkX, chunkZ, forced);
+        }
+
+        @Override
+        @SuppressWarnings("removal")
+        public PlatformEntity joinPlayer() {
+            return FabricAdapters.entity(context.makeMockServerPlayerInLevel());
+        }
+
+        @Override
+        public void check(boolean condition, String message) {
+            context.assertTrue(condition, message);
+        }
+
+        @Override
+        public void succeed() {
+            context.succeed();
+        }
+    }
+}

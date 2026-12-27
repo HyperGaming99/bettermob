@@ -276,6 +276,9 @@ public final class FabricMobManager {
             if (mob != null && mob.entity().handle() == entity) {
                 activeMobs.remove(entity.getUuid(), mob);
             }
+            if (entity.getRemovalReason() != Entity.RemovalReason.CHANGED_DIMENSION) {
+                skillEngine.state().forget(entity.getUuid());
+            }
         });
     }
 

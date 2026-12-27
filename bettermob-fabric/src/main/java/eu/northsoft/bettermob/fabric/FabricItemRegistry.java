@@ -2,10 +2,8 @@ package eu.northsoft.bettermob.fabric;
 
 import eu.northsoft.bettermob.mob.ExtraTriggers;
 import eu.northsoft.bettermob.mob.MobDefinition;
-import eu.northsoft.bettermob.pack.YamlFiles;
 import eu.northsoft.bettermob.platform.ConfigSection;
-import eu.northsoft.bettermob.platform.YamlConfig;
-import eu.northsoft.bettermob.util.Duplicates;
+import eu.northsoft.bettermob.util.ReloadError;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.CustomModelDataComponent;
 import net.minecraft.component.type.LoreComponent;
@@ -19,25 +17,22 @@ import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 public final class FabricItemRegistry {
     private static final Logger LOGGER = LoggerFactory.getLogger("bettermob");
 
     private final FabricPackScanner packScanner;
-    private final Map<String, FabricItemDefinition> items = new ConcurrentHashMap<>();
-    private volatile Map<String, String> fingerprints = Map.of();
+    private volatile FabricDefinitions<FabricItemDefinition> active = FabricDefinitions.empty();
 
     public Map<String, String> fingerprints() {
-        return fingerprints;
+        return active.fingerprints();
     }
 
     public FabricItemRegistry(FabricPackScanner packScanner) {
@@ -45,56 +40,28 @@ public final class FabricItemRegistry {
     }
 
     public void load() {
-        Map<String, FabricItemDefinition> loaded = new LinkedHashMap<>();
-        Map<String, String> prints = new LinkedHashMap<>();
-        Duplicates duplicates = new Duplicates();
+        apply(read(error -> LOGGER.error("Failed to load {}", error)));
+    }
 
-        for (File sourceFolder : packScanner.foldersFor("items")) {
-            for (File file : YamlFiles.collect(sourceFolder)) {
-                try {
-                    ConfigSection config = YamlConfig.load(file);
-                    for (String id : config.getKeys(false)) {
-                        ConfigSection section = config.getConfigurationSection(id);
-                        if (section == null || !section.contains("Id")) continue;
+    FabricDefinitions<FabricItemDefinition> read(Consumer<ReloadError> errors) {
+        return FabricDefinitions.readFolders(packScanner, "items", FabricDefinitions::topLevel, FabricItemRegistry::parse, errors);
+    }
 
-                        String lowerId = id.toLowerCase(Locale.ROOT);
-                        if (loaded.containsKey(lowerId)) {
-                            duplicates.add(id, sourceFolder.getPath());
-                            continue;
-                        }
-
-                        FabricItemDefinition def = parse(id, section);
-                        if (def != null) {
-                            loaded.put(lowerId, def);
-                            prints.put(lowerId, eu.northsoft.bettermob.util.ReloadDiff.fingerprint(section));
-                        }
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Failed to load item file {}: {}", file, e.getMessage());
-                }
-            }
-        }
-
-        duplicates.report((dup, folder, count) ->
-                LOGGER.warn("Duplicate item '{}' in {} (count: {})", dup, folder, count));
-
-        items.clear();
-        items.putAll(loaded);
-        fingerprints = prints;
-        LOGGER.info("Loaded {} BetterMob item definition(s)", items.size());
+    void apply(FabricDefinitions<FabricItemDefinition> definitions) {
+        active = definitions;
+        LOGGER.info("Loaded {} BetterMob item definition(s)", definitions.values().size());
     }
 
     public FabricItemDefinition get(String id) {
-        if (id == null) return null;
-        return items.get(id.toLowerCase(Locale.ROOT));
+        return active.get(id);
     }
 
     public Set<String> ids() {
-        return items.keySet();
+        return active.values().keySet();
     }
 
     public Map<String, FabricItemDefinition> all() {
-        return Collections.unmodifiableMap(items);
+        return active.values();
     }
 
     public FabricItemDefinition definitionOf(ItemStack stack) {
@@ -133,10 +100,10 @@ public final class FabricItemRegistry {
         return stack;
     }
 
-    private FabricItemDefinition parse(String id, ConfigSection section) {
+    private static FabricItemDefinition parse(String id, ConfigSection section, BiConsumer<String, String> fieldError) {
         String rawMaterial = section.getString("Id", "");
         if (rawMaterial == null || rawMaterial.isBlank()) {
-            LOGGER.warn("Item '{}' has empty Id", id);
+            fieldError.accept("Id", "must not be empty");
             return null;
         }
 
@@ -147,13 +114,13 @@ public final class FabricItemRegistry {
 
         Identifier itemId = Identifier.tryParse(normalized);
         if (itemId == null) {
-            LOGGER.warn("Item '{}' has invalid identifier: {}", id, rawMaterial);
+            fieldError.accept("Id", "invalid identifier '" + rawMaterial + "'");
             return null;
         }
 
         Item item = Registries.ITEM.getOptionalValue(itemId).orElse(null);
         if (item == null || item == Items.AIR) {
-            LOGGER.warn("Item '{}' specifies unknown material '{}'", id, rawMaterial);
+            fieldError.accept("Id", "unknown item '" + rawMaterial + "'");
             return null;
         }
 

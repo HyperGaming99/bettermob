@@ -6,7 +6,6 @@ import eu.northsoft.bettermob.drop.DropTable;
 import eu.northsoft.bettermob.mob.MobDefinition;
 import eu.northsoft.bettermob.platform.Position;
 import eu.northsoft.bettermob.skill.core.CoreSkillEngine;
-import eu.northsoft.bettermob.util.ReloadDiff;
 import eu.northsoft.bettermob.util.ReloadReport;
 import eu.northsoft.bettermob.util.ReloadReportFormatter;
 import net.fabricmc.api.ModInitializer;
@@ -22,7 +21,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
-import java.util.Map;
 
 public final class BetterMobFabricMod implements ModInitializer {
     public static final String MOD_ID = "bettermob";
@@ -34,6 +32,7 @@ public final class BetterMobFabricMod implements ModInitializer {
     private final FabricItemRegistry itemRegistry = new FabricItemRegistry(packScanner);
     private final FabricDropRegistry dropRegistry = new FabricDropRegistry(packScanner, itemRegistry);
     private final FabricMobRegistry mobRegistry = new FabricMobRegistry(packScanner);
+    private final FabricSkillRegistry skillRegistry = new FabricSkillRegistry(packScanner);
     private final CoreSkillEngine skillEngine = new CoreSkillEngine();
     private final FabricMobManager mobManager = new FabricMobManager(this, skillEngine);
     private final FabricSpawnerManager spawnerManager = new FabricSpawnerManager(this, platform.dataFolder().resolve("spawners.yml"));
@@ -43,6 +42,7 @@ public final class BetterMobFabricMod implements ModInitializer {
         instance = this;
         this.itemRegistry.load();
         this.dropRegistry.load();
+        this.skillRegistry.load();
         this.mobRegistry.load();
         this.spawnerManager.load();
         registerMechanics();
@@ -56,6 +56,7 @@ public final class BetterMobFabricMod implements ModInitializer {
 
     private void registerMechanics() {
         skillEngine.setWarningHandler(LOGGER::warn);
+        FabricNamedSkills.register(skillEngine, skillRegistry, platform.scheduler());
 
         skillEngine.registerMechanic("model", (ctx, target, params) -> {
             String modelId = params.getOrDefault("mid", params.get("m"));
@@ -177,34 +178,14 @@ public final class BetterMobFabricMod implements ModInitializer {
     private int handleReload(CommandSourceStack source, boolean verbose) {
         ReloadReport report = reloadAll();
         for (String line : ReloadReportFormatter.format(report, verbose)) {
-            source.sendSuccess(() -> Component.literal(line), true);
+            if (report.isRejected()) source.sendFailure(Component.literal(line));
+            else source.sendSuccess(() -> Component.literal(line), true);
         }
-        return 1;
+        return report.isRejected() ? 0 : 1;
     }
 
     public ReloadReport reloadAll() {
-        var beforeMobs = mobRegistry.fingerprints();
-        var beforeItems = itemRegistry.fingerprints();
-        var beforeDrops = dropRegistry.fingerprints();
-        var beforeSpawners = spawnerManager.fingerprints();
-
-        itemRegistry.load();
-        dropRegistry.load();
-        mobRegistry.load();
-        spawnerManager.load();
-
-        Map<String, ReloadDiff> diffs = new java.util.LinkedHashMap<>();
-        ReloadDiff mobDiff = ReloadDiff.of(beforeMobs, mobRegistry.fingerprints());
-        diffs.put("mobs", mobDiff);
-        diffs.put("skills", new ReloadDiff(List.of(), List.of(), List.of()));
-        diffs.put("items", ReloadDiff.of(beforeItems, itemRegistry.fingerprints()));
-        diffs.put("droptables", ReloadDiff.of(beforeDrops, dropRegistry.fingerprints()));
-        diffs.put("spawners", ReloadDiff.of(beforeSpawners, spawnerManager.fingerprints()));
-
-        int affected = mobManager.livingOf(new java.util.HashSet<>(mobDiff.changed()));
-        int updated = mobManager.reloadLiving(mobRegistry);
-
-        return new ReloadReport(updated, diffs, affected);
+        return FabricReload.run(packScanner, itemRegistry, dropRegistry, skillRegistry, mobRegistry, spawnerManager, mobManager);
     }
 
     public static BetterMobFabricMod instance() {
@@ -229,6 +210,14 @@ public final class BetterMobFabricMod implements ModInitializer {
 
     public FabricMobRegistry mobRegistry() {
         return mobRegistry;
+    }
+
+    public FabricSkillRegistry skillRegistry() {
+        return skillRegistry;
+    }
+
+    CoreSkillEngine skillEngine() {
+        return skillEngine;
     }
 
     public FabricMobManager mobManager() {

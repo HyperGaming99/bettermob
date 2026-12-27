@@ -45,6 +45,7 @@ public final class YamlConfig {
             Map<String, Object> cast = (Map<String, Object>) map;
             return new MapConfigSection(cast);
         }
+        if (loaded != null) throw new IllegalArgumentException("expected keys with values at the top level");
         return new MapConfigSection(new LinkedHashMap<>());
     }
 }
