@@ -55,12 +55,15 @@ public final class FabricLifecycleGameTest {
     }
 
     private static void play(TestContext context, Consumer<LifecycleScenario> script) {
-        LifecycleScenario scenario = new LifecycleScenario(new Server(context));
-        script.accept(scenario);
-        context.runAtEveryTick(scenario::tick);
+        script.accept(new LifecycleScenario(new Server(context)));
     }
 
     private record Server(TestContext context) implements LifecycleScenario.GameServer {
+        @Override
+        public void onNextTick(Runnable action) {
+            context.waitAndRun(1, action);
+        }
+
         @Override
         public void forceChunk(int chunkX, int chunkZ, boolean forced) {
             context.getWorld().setChunkForced(chunkX, chunkZ, forced);

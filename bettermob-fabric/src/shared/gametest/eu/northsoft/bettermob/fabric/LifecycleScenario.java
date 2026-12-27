@@ -10,6 +10,7 @@ import eu.northsoft.bettermob.platform.YamlConfig;
 import eu.northsoft.bettermob.skill.SkillStep;
 import eu.northsoft.bettermob.skill.core.CoreSkillContext;
 import eu.northsoft.bettermob.spawner.SpawnerDefinition;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -28,6 +29,7 @@ final class LifecycleScenario {
     private static final String WORLD = "minecraft:overworld";
     private static final String NETHER = "minecraft:the_nether";
     private static final int GROUND = 100;
+    private static final List<LifecycleScenario> RUNNING = new CopyOnWriteArrayList<>();
     private static final long STEP_NANOS = 60_000_000_000L;
     private static final Map<UUID, Integer> LOADS = new ConcurrentHashMap<>();
     private static final List<String> HITS = new CopyOnWriteArrayList<>();
@@ -37,6 +39,11 @@ final class LifecycleScenario {
     private static final AtomicLong SOAK_STEPS = new AtomicLong();
     private static final int SOAK_MOBS = 30;
     private static final int SOAK_TICKS = Integer.parseInt(System.getenv().getOrDefault("BETTERMOB_SOAK_TICKS", "600"));
+
+    static {
+        ServerTickEvents.END_SERVER_TICK.register(server ->
+                RUNNING.forEach(scenario -> scenario.server.onNextTick(scenario::tick)));
+    }
 
     private record Step(String name, BooleanSupplier ready, Runnable action) {}
 
@@ -49,6 +56,7 @@ final class LifecycleScenario {
 
     LifecycleScenario(GameServer server) {
         this.server = server;
+        RUNNING.add(this);
         mod.skillEngine().registerMechanic("gt_loaded", (context, target, params) ->
                 LOADS.merge(context.caster().uuid(), 1, Integer::sum));
         mod.skillEngine().registerMechanic("gt_hit", (context, target, params) ->
@@ -85,8 +93,17 @@ final class LifecycleScenario {
         mod.mobRegistry().apply(new FabricDefinitions<>(mobs, Map.of()));
     }
 
-    void tick() {
-        if (steps.isEmpty()) return;
+    private void tick() {
+        boolean passed = false;
+        try {
+            advance();
+            passed = true;
+        } finally {
+            if (!passed || steps.isEmpty()) RUNNING.remove(this);
+        }
+    }
+
+    private void advance() {
         Step step = steps.peek();
         if (!step.ready().getAsBoolean()) {
             if (deadline == 0) deadline = System.nanoTime() + STEP_NANOS;
@@ -423,6 +440,8 @@ final class LifecycleScenario {
     }
 
     interface GameServer {
+        void onNextTick(Runnable action);
+
         void forceChunk(int chunkX, int chunkZ, boolean forced);
 
         PlatformEntity joinPlayer();
