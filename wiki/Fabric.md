@@ -184,6 +184,25 @@ At server start there is no earlier state to keep, so BetterMob logs the same er
 
 There is no Fabric `/bettermob validate` command yet. Check the server log after startup and reload for parse errors, duplicate IDs, unknown item IDs and unsupported skill lines.
 
+## Models with BetterModel
+
+BetterModel is the only optional mod BetterMob works with on Fabric. Without it, everything else works the same; the mobs just look like their vanilla `Type`. BetterMob only calls BetterModel when the mod is installed, and an error in BetterModel is logged and does not stop the mob or its skills.
+
+| Case | What happens | In the log, once |
+|---|---|---|
+| BetterModel is not installed, or its JAR is disabled | Vanilla look | `BetterModel is not installed. Mobs appear without a model` |
+| The installed version does not fit | Vanilla look | `BetterModel <version> does not fit this version of BetterMob (...)` |
+| The model does not exist or loads later | Vanilla look. BetterMob tries again every 5 seconds, so the model appears as soon as BetterModel has it | `BetterModel has no model '<id>' or has not loaded it yet` |
+| BetterModel fails while it looks up or shows a model | Vanilla look, the mob and its skills go on | `BetterModel could not ...` with the error |
+| BetterModel is reloaded | The mob shows its model again within 5 seconds | |
+| `/bettermob reload` changes `Model` | Living mobs switch to the new model | |
+| A phase has its own `Model`, or a skill runs `model{mid=...}` | It replaces the model of the mob. A mob shows one model at a time | |
+| A chunk or the server is loaded again | The mob shows the model of its definition or phase. A model from `model{mid=...}` is not kept; use `~onLoad` to set it again | |
+
+A mob without a `Model` line uses its own ID as the model ID. If there is no such model, nothing is logged, and BetterMob leaves models alone that another mod gave to it.
+
+Tested with BetterModel 2.2.0 on Minecraft 1.21.11 and 3.9.0 on 26.3. Both need Fabric Language Kotlin and Polymer.
+
 ## Mob lifecycle
 
 A BetterMob carries the tag `bettermob.mob.<id>`, so it stays a BetterMob after the world is saved and loaded. Skill state means cooldowns, the global cooldown, auras and entity variables.

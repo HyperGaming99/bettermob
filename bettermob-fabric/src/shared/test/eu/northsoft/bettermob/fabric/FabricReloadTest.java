@@ -43,7 +43,8 @@ class FabricReloadTest {
         skills = new FabricSkillRegistry(scanner);
         mobs = new FabricMobRegistry(scanner);
         spawners = new FabricSpawnerManager(null, data.resolve("spawners.yml"));
-        living = new FabricMobManager(null, new CoreSkillEngine());
+        living = new FabricMobManager(null, new CoreSkillEngine(),
+                new FabricModels(new FabricBetterModelService(), message -> { }));
         items.load();
         drops.load();
         skills.load();

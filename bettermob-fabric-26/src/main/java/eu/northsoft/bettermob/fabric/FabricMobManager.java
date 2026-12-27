@@ -27,12 +27,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class FabricMobManager {
     private final BetterMobFabricMod mod;
     private final CoreSkillEngine skillEngine;
+    private final FabricModels models;
     private final FabricTriggerGuard triggerGuard = new FabricTriggerGuard();
     private final Map<UUID, ActiveFabricMob> activeMobs = new ConcurrentHashMap<>();
 
-    public FabricMobManager(BetterMobFabricMod mod, CoreSkillEngine skillEngine) {
+    FabricMobManager(BetterMobFabricMod mod, CoreSkillEngine skillEngine, FabricModels models) {
         this.mod = mod;
         this.skillEngine = skillEngine;
+        this.models = models;
     }
 
     public void register(UUID uuid, MobDefinition definition, PlatformLivingEntity entity) {
@@ -41,6 +43,7 @@ public final class FabricMobManager {
         }
         ActiveFabricMob mob = new ActiveFabricMob(uuid, definition, entity);
         activeMobs.put(uuid, mob);
+        mob.showModel(definition.modelId, models);
 
         CoreSkillContext ctx = new CoreSkillContext(entity);
         triggerGuard.run(uuid + ":SPAWN", () -> {
@@ -105,7 +108,7 @@ public final class FabricMobManager {
             if (mob.definition() != null) {
                 MobDefinition newDef = registry.get(mob.definition().id);
                 if (newDef != null) {
-                    mob.updateDefinition(newDef, mod);
+                    mob.updateDefinition(newDef, models);
                     updated++;
                 }
             }
@@ -122,7 +125,7 @@ public final class FabricMobManager {
     }
 
     private void checkHealth(ActiveFabricMob mob) {
-        mob.checkPhases(skillEngine, mod);
+        mob.checkPhases(skillEngine, models);
         CoreSkillContext context = new CoreSkillContext(mob.entity());
         var crossed = mob.crossedHealthTriggers(mob.entity().health(), mob.entity().maxHealth());
         triggerGuard.run(mob.uuid() + ":HEALTH", () -> {
@@ -188,6 +191,7 @@ public final class FabricMobManager {
                     continue;
                 }
                 mob.tick();
+                if (mob.ticksAlive() % FabricModels.REFRESH_TICKS == 0) mob.refreshModel(models);
                 triggerGuard.run(mob.entity().uuid() + ":TIMER", () -> {
                     for (var trigger : mob.triggersOf(MobDefinition.SkillTrigger.Trigger.TIMER)) {
                         int interval = trigger.timerTicks() > 0 ? trigger.timerTicks() : 20;
@@ -213,10 +217,8 @@ public final class FabricMobManager {
             boolean hasLoadModel = definition.triggersOf(MobDefinition.SkillTrigger.Trigger.LOAD).stream()
                     .anyMatch(trigger -> trigger.step() instanceof SkillStep.Mechanic mechanic
                             && mechanic.name().equals("model"));
-            if (definition.modelId != null && !hasLoadModel) {
-                mod.platform().model("bettermodel").ifPresent(model -> model.attach(adapted, definition.modelId));
-            }
-            mob.restorePhase(mod);
+            if (!hasLoadModel) mob.showModel(definition.modelId, models);
+            mob.restorePhase(models);
             CoreSkillContext ctx = new CoreSkillContext(adapted);
             for (var trigger : mob.triggersOf(MobDefinition.SkillTrigger.Trigger.LOAD)) {
                 skillEngine.executeStep(trigger.step(), ctx);

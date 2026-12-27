@@ -34,7 +34,8 @@ public final class BetterMobFabricMod implements ModInitializer {
     private final FabricMobRegistry mobRegistry = new FabricMobRegistry(packScanner);
     private final FabricSkillRegistry skillRegistry = new FabricSkillRegistry(packScanner);
     private final CoreSkillEngine skillEngine = new CoreSkillEngine();
-    private final FabricMobManager mobManager = new FabricMobManager(this, skillEngine);
+    private final FabricModels models = new FabricModels(platform.betterModel(), LOGGER::warn);
+    private final FabricMobManager mobManager = new FabricMobManager(this, skillEngine, models);
     private final FabricSpawnerManager spawnerManager = new FabricSpawnerManager(this, platform.dataFolder().resolve("spawners.yml"));
 
     @Override
@@ -61,8 +62,8 @@ public final class BetterMobFabricMod implements ModInitializer {
 
         skillEngine.registerMechanic("model", (ctx, target, params) -> {
             String modelId = params.getOrDefault("mid", params.get("m"));
-            if (modelId != null && target.entity() != null && platform.model("bettermodel").isPresent()) {
-                platform.model("bettermodel").get().attach(target.entity(), modelId);
+            if (modelId != null && target.entity() != null) {
+                models.show(target.entity(), modelId, mobManager.get(target.entity().uuid()));
             }
         });
 
@@ -151,9 +152,6 @@ public final class BetterMobFabricMod implements ModInitializer {
                                 if (def.health > 0) {
                                     living.maxHealth(def.health);
                                     living.health(def.health);
-                                }
-                                if (platform.model("bettermodel").isPresent() && def.modelId != null) {
-                                    platform.model("bettermodel").get().attach(entity, def.modelId);
                                 }
                                 mobManager.register(entity.uuid(), def, living);
                             }

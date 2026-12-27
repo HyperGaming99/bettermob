@@ -18,7 +18,8 @@ import java.util.logging.Logger;
 public final class FabricPlatform implements Platform {
     private final Logger logger = Logger.getLogger("BetterMob");
     private final FabricScheduler scheduler = new FabricScheduler();
-    private final List<ModelService> models = List.of(new FabricBetterModelService());
+    private final FabricBetterModelService betterModel = new FabricBetterModelService();
+    private final List<ModelService> models = List.of(betterModel);
     private volatile MinecraftServer server;
 
     public void setServer(MinecraftServer server) {
@@ -98,6 +99,10 @@ public final class FabricPlatform implements Platform {
             if (e != null) return Optional.of(FabricAdapters.entity(e));
         }
         return Optional.empty();
+    }
+
+    FabricBetterModelService betterModel() {
+        return betterModel;
     }
 
     @Override

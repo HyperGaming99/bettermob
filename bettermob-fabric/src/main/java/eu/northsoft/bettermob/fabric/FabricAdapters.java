@@ -33,6 +33,10 @@ public final class FabricAdapters {
         throw new IllegalArgumentException("Not a Fabric entity: " + entity.getClass().getName());
     }
 
+    public static void hide(PlatformEntity entity, boolean hidden) {
+        if (entity != null && entity.handle() instanceof Entity mc) mc.setInvisible(hidden);
+    }
+
     public static void addTag(PlatformEntity entity, String tag) {
         if (entity != null && tag != null && entity.handle() instanceof Entity mc) {
             mc.addCommandTag(tag);

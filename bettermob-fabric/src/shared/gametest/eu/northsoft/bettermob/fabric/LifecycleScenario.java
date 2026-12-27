@@ -11,8 +11,11 @@ import eu.northsoft.bettermob.skill.SkillStep;
 import eu.northsoft.bettermob.skill.core.CoreSkillContext;
 import eu.northsoft.bettermob.spawner.SpawnerDefinition;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -30,6 +33,7 @@ final class LifecycleScenario {
     private static final String NETHER = "minecraft:the_nether";
     private static final int GROUND = 100;
     private static final List<LifecycleScenario> RUNNING = new CopyOnWriteArrayList<>();
+    private static final long SETTLE_NANOS = 3_000_000_000L;
     private static final long STEP_NANOS = 60_000_000_000L;
     private static final Map<UUID, Integer> LOADS = new ConcurrentHashMap<>();
     private static final List<String> HITS = new CopyOnWriteArrayList<>();
@@ -73,6 +77,18 @@ final class LifecycleScenario {
         });
         Map<String, MobDefinition> mobs = new LinkedHashMap<>();
         mobs.put("gt_clicked", mob("gt_clicked", "Type: COW\nSkills:\n  - gt_click ~onInteract\n"));
+        mobs.put("gt_model", mob("gt_model", """
+                Type: COW
+                Model: demon_knight
+                Skills:
+                  - gt_task{e=model mob} ~onTimer:5
+                Phases:
+                  - Health: '<50%'
+                    Model: blue_wizard
+                    Skills:
+                      - gt_task{e=model mob} ~onTimer:5
+                """));
+        mobs.put("gt_saved", mob("gt_saved", "Type: COW\nModel: demon_knight\n"));
         mobs.put("gt_soak", mob("gt_soak", """
                 Type: COW
                 Skills:
@@ -244,6 +260,94 @@ final class LifecycleScenario {
             server.check(TASKS.contains("after death"), "The delayed line of ~onDeath did not run: " + TASKS);
             force(spot, false);
         });
+    }
+
+    void modelsAreOptionalAndNeverPileUp() {
+        Position spot = chunkCenter(2080);
+        boolean installed = FabricLoader.getInstance().isModLoaded("bettermodel");
+        BetterMobFabricMod.LOGGER.info("BetterModel is {}", installed ? "installed" : "not installed");
+        force(spot, true);
+        when("the chunk is loaded", () -> loaded(spot), () -> {
+            buildPen(spot);
+            mob = spawn("gt_model", spot);
+            mob.maxHealth(100);
+            mob.health(100);
+        });
+        when("the mob shows its model", () -> shownModels().equals(installed ? List.of("demon_knight") : List.of()), () -> mob.damage(60, null));
+        when("the phase replaced the model", () -> shownModels().equals(installed ? List.of("blue_wizard") : List.of()), () -> TASKS.remove("model mob"));
+        when("the skills of the mob run", () -> TASKS.contains("model mob"), () -> force(spot, false));
+        when("the chunk is unloaded", () -> !loaded(spot) && world().entity(mob.uuid()).isEmpty(), () -> force(spot, true));
+        when("the mob is back", () -> world().entity(mob.uuid()).isPresent(), () -> { });
+        pause(FabricModels.REFRESH_TICKS * 2);
+        when("the mob shows only the model of its phase", () -> shownModels().equals(installed ? List.of("blue_wizard") : List.of()), () -> {
+            world().entity(mob.uuid()).orElseThrow().remove();
+            force(spot, false);
+        });
+    }
+
+    void modelsAreOptionalAndSurviveReloads() {
+        Position spot = chunkCenter(2090);
+        boolean installed = FabricLoader.getInstance().isModLoaded("bettermodel");
+        List<String> own = installed ? List.of("demon_knight") : List.of();
+        List<String> other = installed ? List.of("blue_wizard") : List.of();
+        force(spot, true);
+        when("the chunk is loaded", () -> loaded(spot), () -> {
+            buildPen(spot);
+            mob = spawn("gt_saved", spot);
+        });
+        when("the mob shows its model", () -> shownModels().equals(own), () -> changeModel("blue_wizard"));
+        settle();
+        run(() -> {
+            server.check(shownModels().equals(other), "model{} shows " + shownModels());
+            force(spot, false);
+        });
+        when("the chunk is unloaded", () -> !loaded(spot) && world().entity(mob.uuid()).isEmpty(), () -> force(spot, true));
+        when("the mob is back", () -> world().entity(mob.uuid()).isPresent(), () -> { });
+        settle();
+        run(() -> {
+            server.check(shownModels().equals(own), "After the chunk reload the mob shows " + shownModels());
+            if (installed) mod.platform().dispatchCommand("bettermodel reload");
+        });
+        settle();
+        run(() -> {
+            server.check(shownModels().equals(own), "After /bettermodel reload the mob shows " + shownModels());
+            if (installed) mod.platform().dispatchCommand("bettermodel reload");
+            changeModel("blue_wizard");
+        });
+        settle();
+        run(() -> {
+            server.check(shownModels().equals(other), "After a change during /bettermodel reload the mob shows " + shownModels());
+            world().entity(mob.uuid()).orElseThrow().remove();
+            force(spot, false);
+        });
+    }
+
+    private void changeModel(String modelId) {
+        mod.skillEngine().executeStep(SkillStep.parse("model{mid=" + modelId + "}"),
+                new CoreSkillContext(mod.mobManager().get(mob.uuid()).entity()));
+    }
+
+    private void settle() {
+        long[] end = new long[1];
+        when("everything settled", () -> {
+            if (end[0] == 0) end[0] = System.nanoTime() + SETTLE_NANOS;
+            return System.nanoTime() > end[0];
+        }, () -> { });
+    }
+
+    private List<String> shownModels() {
+        if (!FabricLoader.getInstance().isModLoaded("bettermodel")) return List.of();
+        try {
+            Object registry = Class.forName("kr.toxicity.model.api.BetterModel").getMethod("registryOrNull", UUID.class).invoke(null, mob.uuid());
+            if (registry == null) return List.of();
+            List<String> names = new ArrayList<>();
+            for (Object tracker : (Collection<?>) registry.getClass().getMethod("trackers").invoke(registry)) {
+                names.add((String) tracker.getClass().getMethod("name").invoke(tracker));
+            }
+            return names;
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 
     void rightClickRunsInteractOnce() {

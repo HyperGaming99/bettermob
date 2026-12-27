@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class ActiveFabricMobTest {
+    private static final FabricModels MODELS = new FabricModels(new FabricBetterModelService(), message -> { });
+
     private static class MockLivingEntity implements PlatformLivingEntity {
         private final UUID uuid = UUID.randomUUID();
         private double health = 100.0;
@@ -71,13 +73,12 @@ class ActiveFabricMobTest {
         List<String> executed = new ArrayList<>();
         engine.registerMechanic("test_step", (ctx, target, params) -> executed.add("started"));
 
-        BetterMobFabricMod mod = new BetterMobFabricMod();
-        mob.checkPhases(engine, mod);
+        mob.checkPhases(engine, MODELS);
         assertEquals(-1, mob.currentPhaseIndex());
         assertEquals(0, executed.size());
 
         entity.health(40.0);
-        mob.checkPhases(engine, mod);
+        mob.checkPhases(engine, MODELS);
 
         assertEquals(0, mob.currentPhaseIndex());
         assertEquals("Phase 1 Enraged", entity.customName());
@@ -113,19 +114,19 @@ class ActiveFabricMobTest {
         assertEquals(def.triggersOf(damaged), mob.triggersOf(damaged));
 
         entity.health(60);
-        mob.checkPhases(engine, null);
+        mob.checkPhases(engine, MODELS);
         assertEquals("First", entity.customName());
         assertEquals(def.phases.get(0).triggersOf(damaged), mob.triggersOf(damaged));
 
         entity.health(20);
-        mob.checkPhases(engine, null);
+        mob.checkPhases(engine, MODELS);
         assertEquals("Base", entity.customName());
         assertEquals(List.of(), mob.triggersOf(damaged));
 
         entity.health(60);
-        mob.checkPhases(engine, null);
+        mob.checkPhases(engine, MODELS);
         entity.health(100);
-        mob.checkPhases(engine, null);
+        mob.checkPhases(engine, MODELS);
         assertEquals(-1, mob.currentPhaseIndex());
         assertEquals("Base", entity.customName());
         assertEquals(def.triggersOf(damaged), mob.triggersOf(damaged));
@@ -148,11 +149,11 @@ class ActiveFabricMobTest {
         entity.health(40);
         ActiveFabricMob mob = new ActiveFabricMob(entity.uuid(), plain, entity);
 
-        mob.updateDefinition(phased, null);
+        mob.updateDefinition(phased, MODELS);
         assertEquals("Angry", entity.customName());
         assertEquals(0, mob.currentPhaseIndex());
 
-        mob.updateDefinition(plain, null);
+        mob.updateDefinition(plain, MODELS);
         assertEquals("Base", entity.customName());
         assertEquals(-1, mob.currentPhaseIndex());
     }
@@ -180,11 +181,11 @@ class ActiveFabricMobTest {
         engine.registerMechanic("test_step", (ctx, target, params) -> executed.add(params.get("s")));
         engine.registerMechanic("hurt_self", (ctx, target, params) -> {
             entity.health(10);
-            mob.checkPhases(engine, null);
+            mob.checkPhases(engine, MODELS);
         });
 
         entity.health(60);
-        mob.checkPhases(engine, null);
+        mob.checkPhases(engine, MODELS);
         assertEquals(List.of("second", "first"), executed);
         assertEquals(1, mob.currentPhaseIndex());
     }
@@ -240,7 +241,7 @@ class ActiveFabricMobTest {
     void managesActiveMobsLifecycle() {
         BetterMobFabricMod mod = new BetterMobFabricMod();
         CoreSkillEngine engine = new CoreSkillEngine();
-        FabricMobManager manager = new FabricMobManager(mod, engine);
+        FabricMobManager manager = new FabricMobManager(mod, engine, MODELS);
 
         String yaml = "Type: ZOMBIE\nHealth: 50\n";
         MobDefinition def = MobDefinitionParser.parse("simple_mob", YamlConfig.load(yaml), err -> {});
@@ -272,7 +273,7 @@ class ActiveFabricMobTest {
         CoreSkillEngine engine = new CoreSkillEngine();
         engine.registerMechanic("test_heal", (ctx, target, params) -> executed.add("healed"));
 
-        FabricMobManager manager = new FabricMobManager(null, engine);
+        FabricMobManager manager = new FabricMobManager(null, engine, MODELS);
         MockLivingEntity entity = new MockLivingEntity();
         manager.register(entity.uuid(), def, entity);
 

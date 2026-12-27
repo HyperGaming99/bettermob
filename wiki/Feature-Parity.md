@@ -44,6 +44,8 @@ Until v1.3.0 some lines did something else on Fabric than on Paper. They now do 
 | A phase kept the mob's own `Skills:` and ran only `~onPhase` of its own | The `Skills:` of the phase replace those of the mob |
 | `potion` without `type` gave speed | Slowness |
 | `cd=`, `delay=`, `?~condition`, `castinstead` and `cancelskill` had no effect | They work |
+| `model{mid=...}` and a phase with a `Model` showed the new model on top of the old one, and after a chunk reload a mob could show two | A mob shows one model, the last one that was set |
+| A model that BetterModel loaded after the mob never appeared | It appears within 5 seconds |
 | `~onInteract` ran twice per right click on 1.21.11 | It runs once |
 | Lines behind a `delay` were dropped when the mob died | They run, for example in a `~onDeath` skill |
 | A mob with an unknown `Type` became a pig on 1.21.11 | It does not spawn |
