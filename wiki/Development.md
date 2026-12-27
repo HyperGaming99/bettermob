@@ -33,17 +33,16 @@ Worlds, entities and inventories may only be used on the server thread. Commands
 ## Fabric game tests
 
 ```bash
-./gradlew --parallel :bettermob-fabric:runGameTest :bettermob-fabric-26:runGameTest
+./gradlew :bettermob-fabric:runGameTest :bettermob-fabric-26:runGameTest
 ```
 
-This starts a real dedicated server for Minecraft 1.21.11 and one for 26.3 with the mod loaded and checks what unit tests cannot: death, chunk unload and reload, a change of dimension, and spawner counts through chunk reload, removal and self-removing mobs. It uses the Fabric game test server, so no `eula.txt` has to be accepted, and starts with a fresh world each time. A run takes about a minute and a half.
+This starts a real dedicated server for Minecraft 1.21.11 and one for 26.3 with the mod loaded and checks what unit tests cannot: death, chunk unload and reload, a change of dimension, hits, right clicks, scheduled tasks, and spawner counts through chunk reload, removal and self-removing mobs. It uses the Fabric game test server, so no `eula.txt` has to be accepted, and starts with a fresh world each time. Each server takes about a minute and at most 1.5 GB of memory. To run a single test, set `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter=bettermob-gametest:*long_run*`.
 
-One of the tests keeps 30 mobs busy with timers, delays, hits, deaths, removals, chunk reloads and calls from other threads, and then checks that no mob, task or cooldown is left and that every skill line ran on the server thread. It runs 600 ticks by default. Before a release, run an hour of game time:
+One of the tests keeps 30 mobs busy with timers, delays, hits, deaths, removals, chunk reloads and calls from other threads, and then checks that no mob, task or cooldown is left and that every skill line ran on the server thread. It runs 600 ticks by default. Before a release, run an hour of game time, which takes about two minutes per version:
 
 ```bash
-BETTERMOB_SOAK_TICKS=72000 ./gradlew --parallel :bettermob-fabric:runGameTest :bettermob-fabric-26:runGameTest
+BETTERMOB_SOAK_TICKS=72000 ./gradlew :bettermob-fabric:runGameTest :bettermob-fabric-26:runGameTest
 ```
-
 
 `./gradlew build` runs the game tests too, `./gradlew test` does not. The steps are shared in `bettermob-fabric/src/shared/gametest/`; each Fabric module only adds a small class in `src/gametest/` that connects them to its Minecraft version.
 
