@@ -9,66 +9,75 @@ import net.minecraft.test.TestContext;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.Vec3d;
 
-import java.util.function.Consumer;
-
 public final class FabricLifecycleGameTest {
     private static final int MAX_TICKS = 1_000_000;
 
     @GameTest(maxTicks = MAX_TICKS)
     public void deadMobLeavesNoState(TestContext context) {
-        play(context, LifecycleScenario::deadMobLeavesNoState);
+        new LifecycleScenario(new Server(context)).deadMobLeavesNoState();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void chunkReloadRegistersMobOnce(TestContext context) {
-        play(context, LifecycleScenario::chunkReloadRegistersMobOnce);
+        new LifecycleScenario(new Server(context)).chunkReloadRegistersMobOnce();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void dimensionChangeKeepsMobAndState(TestContext context) {
-        play(context, LifecycleScenario::dimensionChangeKeepsMobAndState);
+        new LifecycleScenario(new Server(context)).dimensionChangeKeepsMobAndState();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void hitTriggersMatchPaper(TestContext context) {
-        play(context, LifecycleScenario::hitTriggersMatchPaper);
+        new LifecycleScenario(new Server(context)).hitTriggersMatchPaper();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void tasksFollowTheMobAndTheServerThread(TestContext context) {
-        play(context, LifecycleScenario::tasksFollowTheMobAndTheServerThread);
+        new LifecycleScenario(new Server(context)).tasksFollowTheMobAndTheServerThread();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void modelsAreOptionalAndNeverPileUp(TestContext context) {
-        play(context, LifecycleScenario::modelsAreOptionalAndNeverPileUp);
+        new LifecycleScenario(new Server(context)).modelsAreOptionalAndNeverPileUp();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void modelsAreOptionalAndSurviveReloads(TestContext context) {
-        play(context, LifecycleScenario::modelsAreOptionalAndSurviveReloads);
+        new LifecycleScenario(new Server(context)).modelsAreOptionalAndSurviveReloads();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void rightClickRunsInteractOnce(TestContext context) {
-        play(context, LifecycleScenario::rightClickRunsInteractOnce);
+        new LifecycleScenario(new Server(context)).rightClickRunsInteractOnce();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void longRunLeavesNothingBehind(TestContext context) {
-        play(context, LifecycleScenario::longRunLeavesNothingBehind);
+        new LifecycleScenario(new Server(context)).longRunLeavesNothingBehind();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
     public void spawnerKeepsItsLimit(TestContext context) {
-        play(context, LifecycleScenario::spawnerKeepsItsLimit);
+        new LifecycleScenario(new Server(context)).spawnerKeepsItsLimit();
     }
 
-    private static void play(TestContext context, Consumer<LifecycleScenario> script) {
-        script.accept(new LifecycleScenario(new Server(context)));
+    @GameTest(maxTicks = MAX_TICKS)
+    public void reloadsLeaveNothingBehind(TestContext context) {
+        new PerformanceScenario(new Server(context)).reloadsLeaveNothingBehind();
     }
 
-    private record Server(TestContext context) implements LifecycleScenario.GameServer {
+    @GameTest(maxTicks = MAX_TICKS)
+    public void idleMobsCreateAlmostNoGarbage(TestContext context) {
+        new PerformanceScenario(new Server(context)).idleMobsCreateAlmostNoGarbage();
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void measureBaseline(TestContext context) {
+        new PerformanceScenario(new Server(context)).measureBaseline();
+    }
+
+    private record Server(TestContext context) implements GameScript.GameServer {
         @Override
         public void onNextTick(Runnable action) {
             context.waitAndRun(1, action);
