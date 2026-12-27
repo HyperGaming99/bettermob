@@ -6,6 +6,15 @@ base {
     archivesName.set("bettermob-fabric-mc26")
 }
 
+val fabricApiVersions = mapOf(
+    "26.3" to "0.165.0+26.3",
+    "26.4" to "0.170.1+26.4.1",
+    "26.4.1" to "0.170.1+26.4.1",
+)
+val minecraftVersion = providers.gradleProperty("minecraft26").getOrElse(fabricApiVersions.keys.first())
+val fabricApiVersion = fabricApiVersions[minecraftVersion]
+    ?: throw GradleException("minecraft26 must be one of ${fabricApiVersions.keys}")
+
 sourceSets {
     main {
         java.srcDir("../bettermob-fabric/src/shared/java")
@@ -45,9 +54,9 @@ tasks.named("runGameTest") {
 }
 
 dependencies {
-    "minecraft"("com.mojang:minecraft:26.3")
+    "minecraft"("com.mojang:minecraft:$minecraftVersion")
     "implementation"("net.fabricmc:fabric-loader:0.20.1")
-    "implementation"("net.fabricmc.fabric-api:fabric-api:0.165.0+26.3")
+    "implementation"("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
 
     implementation(project(":bettermob-core"))
     include(project(":bettermob-core"))

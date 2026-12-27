@@ -1,6 +1,6 @@
 plugins {
     id("com.gradleup.shadow") version "9.2.2" apply false
-    id("fabric-loom") version "1.19.3" apply false
+    id("fabric-loom") version "1.19.7" apply false
 }
 
 allprojects {
