@@ -16,13 +16,34 @@ produces `bettermob-paper/build/libs/bettermob-<version>.jar`. Java 21 is requir
 
 JUnit 5 tests cover the line parsers (skill steps, conditions, mob triggers, drop lines, inline skills), that every former built-in mechanic name stays registered, that the language files match and every message key exists, that the permission nodes in the code match `plugin.yml`, the boss bar title placeholders and the skill statistics. `PackFilesTest` also parses every line of the YAML files shipped in `src/main/resources` and of any pack placed under `src/test/resources/packs/` (use the usual `Mobs/`, `Items/`, `Skills/` and `DropTables/` folder names). The workflow runs `./gradlew test` on every push and pull request, and a failing test stops the build and the release.
 
+## Threads on Fabric
+
+Worlds, entities and inventories may only be used on the server thread. Commands, the `Server...` events of Fabric and `END_SERVER_TICK` already run there, and so does every skill line they start. Events from `api.event.player`, such as `UseEntityCallback`, also run on the client; in singleplayer that is another thread of the same game, so a handler has to return early for a client world. Code that comes from another thread goes through the scheduler:
+
+| Call on `platform().scheduler()` | On the server thread | From another thread |
+|---|---|---|
+| `runOwned`, `runOwnedAt`, `runGlobal` | Runs at once | Waits for the next tick, then runs on the server thread |
+| `runLater`, `runTimer`, `runGlobalTimer` | Runs on the server thread when it is due | The same |
+| `runAsync` | Runs on a virtual thread | The same. Do not touch the game there, use `runGlobal` to come back |
+
+- A task that belongs to an entity ends within a second after the entity is gone; `retired` runs once. A `runLater` task of a mob that died still runs, a timer ends.
+- `SERVER_STOPPED` drops all tasks. Later calls are ignored until the next server starts, so nothing reaches another singleplayer world.
+- A task that throws is logged and does not stop the tick or the other tasks.
+
 ## Fabric game tests
 
 ```bash
 ./gradlew --parallel :bettermob-fabric:runGameTest :bettermob-fabric-26:runGameTest
 ```
 
-This starts a real dedicated server for Minecraft 1.21.11 and one for 26.3 with the mod loaded and checks what unit tests cannot: death, chunk unload and reload, a change of dimension, and spawner counts through chunk reload, removal and self-removing mobs. It uses the Fabric game test server, so no `eula.txt` has to be accepted, and starts with a fresh world each time. A run takes about a minute.
+This starts a real dedicated server for Minecraft 1.21.11 and one for 26.3 with the mod loaded and checks what unit tests cannot: death, chunk unload and reload, a change of dimension, and spawner counts through chunk reload, removal and self-removing mobs. It uses the Fabric game test server, so no `eula.txt` has to be accepted, and starts with a fresh world each time. A run takes about a minute and a half.
+
+One of the tests keeps 30 mobs busy with timers, delays, hits, deaths, removals, chunk reloads and calls from other threads, and then checks that no mob, task or cooldown is left and that every skill line ran on the server thread. It runs 600 ticks by default. Before a release, run an hour of game time:
+
+```bash
+BETTERMOB_SOAK_TICKS=72000 ./gradlew --parallel :bettermob-fabric:runGameTest :bettermob-fabric-26:runGameTest
+```
+
 
 `./gradlew build` runs the game tests too, `./gradlew test` does not. The steps are shared in `bettermob-fabric/src/shared/gametest/`; each Fabric module only adds a small class in `src/gametest/` that connects them to its Minecraft version.
 

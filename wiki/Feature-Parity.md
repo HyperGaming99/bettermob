@@ -44,6 +44,9 @@ Until v1.3.0 some lines did something else on Fabric than on Paper. They now do 
 | A phase kept the mob's own `Skills:` and ran only `~onPhase` of its own | The `Skills:` of the phase replace those of the mob |
 | `potion` without `type` gave speed | Slowness |
 | `cd=`, `delay=`, `?~condition`, `castinstead` and `cancelskill` had no effect | They work |
+| `~onInteract` ran twice per right click on 1.21.11 | It runs once |
+| Lines behind a `delay` were dropped when the mob died | They run, for example in a `~onDeath` skill |
+| A mob with an unknown `Type` became a pig on 1.21.11 | It does not spawn |
 
 On Paper two things changed as well: the `heal` mechanic now triggers `~onHeal`, `~onHealth` and phases, and `?~condition` tests the trigger for all conditions that describe one entity, for example `?~sneaking`.
 
@@ -57,7 +60,7 @@ On Paper two things changed as well: the `heal` mechanic now triggers `~onHeal`,
 | Inline skills `skill{s=[ ... ]}` | ✅ | ✅ | | |
 | Calling a skill by its name (`my_skill @target`) | ✅ | ✅ | | |
 | Line without a targeter | ✅ | ✅ | | |
-| `delay 20` as its own line, `delay=` and `cd=` on a line | ✅ | ✅ | | |
+| `delay 20` as its own line, `delay=` and `cd=` on a line | ✅ | ⚠️ | Waiting lines are dropped when the mob changes the dimension | [#478](https://github.com/HyperGaming99/bettermob/issues/478) |
 | `?condition`, `?!condition`, `?~condition` and `?!~condition` on a line | ✅ | ✅ | | |
 | Groups with `\|\|` and `&&`, `castinstead` | ✅ | ✅ | | |
 | `Conditions:` | ✅ | ⚠️ | Only the conditions [listed below](#conditions) | [#479](https://github.com/HyperGaming99/bettermob/issues/479) |

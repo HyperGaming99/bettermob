@@ -196,7 +196,9 @@ A BetterMob carries the tag `bettermob.mob.<id>`, so it stays a BetterMob after 
 | Change of dimension | Registered again in the new dimension, `~onLoad` runs | Kept |
 | Server stop | All mobs are taken off the list | Cleared |
 
-A `delay` that is still waiting when its mob dies, unloads or changes the dimension is dropped.
+Lines behind a `delay` still run after the mob has died, so a `~onDeath` skill can last longer than the mob. When the mob is removed, unloads or changes the dimension, its waiting lines are dropped within a second. Everything that is still waiting is dropped when the server stops.
+
+A mechanic that fails is logged once with its error. The other lines and the server go on.
 
 ## Moving a Paper setup to Fabric
 
