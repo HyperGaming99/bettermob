@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public final class FabricDropRegistry {
@@ -44,7 +45,7 @@ public final class FabricDropRegistry {
     }
 
     FabricDefinitions<DropTable> read(Consumer<ReloadError> errors) {
-        return FabricDefinitions.readFolders(packScanner, "droptables", FabricDefinitions::topLevel, (id, section, fieldError) -> parse(id, section), errors);
+        return FabricDefinitions.readFolders(packScanner, "droptables", FabricDefinitions::topLevel, FabricDropRegistry::parse, errors);
     }
 
     void apply(FabricDefinitions<DropTable> definitions) {
@@ -52,8 +53,11 @@ public final class FabricDropRegistry {
         LOGGER.info("Loaded {} BetterMob drop table(s)", definitions.values().size());
     }
 
-    private static DropTable parse(String id, ConfigSection section) {
-        if (!section.isList("Drops")) return null;
+    private static DropTable parse(String id, ConfigSection section, BiConsumer<String, String> fieldError) {
+        if (!section.isList("Drops")) {
+            fieldError.accept("Drops", "must be a list");
+            return null;
+        }
         List<DropEntry> entries = new ArrayList<>();
         for (String line : section.getStringList("Drops")) {
             DropEntry entry = DropEntry.parse(line);

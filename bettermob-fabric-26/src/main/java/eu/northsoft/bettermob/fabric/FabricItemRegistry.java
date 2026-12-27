@@ -100,7 +100,6 @@ public final class FabricItemRegistry {
     }
 
     private static FabricItemDefinition parse(String id, ConfigSection section, BiConsumer<String, String> fieldError) {
-        if (!section.contains("Id")) return null;
         String rawMaterial = section.getString("Id", "");
         if (rawMaterial == null || rawMaterial.isBlank()) {
             fieldError.accept("Id", "must not be empty");

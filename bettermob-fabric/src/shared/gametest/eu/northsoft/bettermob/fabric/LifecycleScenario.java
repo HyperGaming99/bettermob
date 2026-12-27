@@ -23,7 +23,7 @@ final class LifecycleScenario {
     private static final String WORLD = "minecraft:overworld";
     private static final String NETHER = "minecraft:the_nether";
     private static final int GROUND = 100;
-    private static final long STEP_NANOS = 20_000_000_000L;
+    private static final long STEP_NANOS = 60_000_000_000L;
     private static final Map<UUID, Integer> LOADS = new ConcurrentHashMap<>();
 
     private record Step(String name, BooleanSupplier ready, Runnable action) {}

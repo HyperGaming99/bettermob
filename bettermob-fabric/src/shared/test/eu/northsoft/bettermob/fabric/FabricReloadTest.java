@@ -79,6 +79,23 @@ class FabricReloadTest {
     }
 
     @Test
+    void missingIndentationIsAnErrorAndNotARemoval() throws IOException {
+        UUID mob = UUID.randomUUID();
+        spawners.track(mob, Set.of(FabricSpawnerManager.tagOf("camp")));
+        write("spawners.yml", "camp:\nmob: guard\nworld: minecraft:overworld\n");
+        write("droptables/loot.yml", "loot:\nDrops:\n  - DIAMOND 1 1\n");
+        write("mobs/pack.yml", "first:\n  Type: ZOMBIE\nsecond:\n");
+
+        List<String> errors = reload().errors().stream().map(Object::toString).toList();
+
+        assertTrue(errors.contains("spawners.yml [camp]: expected indented fields below this key"), errors.toString());
+        assertTrue(errors.contains("droptables/loot.yml [loot]: expected indented fields below this key"), errors.toString());
+        assertTrue(errors.contains("mobs/pack.yml [second]: expected indented fields below this key"), errors.toString());
+        assertEquals(Set.of(mob), spawners.spawners().get("camp").alive());
+        assertNotNull(drops.get("loot"));
+    }
+
+    @Test
     void collectsAllErrorsWithFileAndPath() throws IOException {
         write("packs/ruins/Mobs/ghost.yml", "Type: ''\n");
         write("spawners.yml", "camp:\n  mob: guard\n");

@@ -153,8 +153,8 @@ The mob ID must exist in `mobs/` or an enabled pack. A spawner waits until its c
 | A chunk unloads and loads again | Unchanged. The mob carries the tag `bettermob.spawner.<id>` and is never counted twice |
 | The mob dies, despawns or is removed, also by its own `~onSpawn` skill | It is taken off the count at once |
 | `/bettermob reload` | Count and remaining interval are kept, also when the reload is rejected |
-| A spawner is removed from `spawners.yml` and added again later | Its mobs that are still in the world are searched by tag and counted before it spawns anything |
-| The server stops, or you switch the singleplayer world | The count is cleared and rebuilt from the tags as mobs load |
+| A spawner is removed from `spawners.yml` and added again later | Its mobs in loaded chunks are searched by tag and counted before it spawns anything; the others count again when their chunk loads |
+| The server stops, or you switch the singleplayer world | The count is cleared and rebuilt from the tags as mobs load. Mobs that wandered away from the spawner only count again once their chunk loads, so there can be more than `max` for a while |
 
 ## Commands and reloads
 
@@ -177,7 +177,8 @@ BetterMob was not reloaded: 2 error(s). The last valid state stays active.
 |---|---|
 | A YAML file that cannot be read or parsed, `config.yml` included | An invalid skill or drop line; the rest of the definition loads |
 | A file whose top level is text or a list instead of keys | An ID that is defined twice; the first one wins |
-| A mob with an empty `Type`, an item with an empty or unknown `Id`, a spawner without `mob` or `world` | A mechanic, targeter or condition Fabric does not know (logged when the skill runs) |
+| An ID without indented fields below it, usually an indentation mistake | |
+| A mob with an empty `Type`, an item with a missing, empty or unknown `Id`, a drop table without a `Drops` list, a spawner without `mob` or `world` | A mechanic, targeter or condition Fabric does not know (logged when the skill runs) |
 
 At server start there is no earlier state to keep, so BetterMob logs the same errors, skips the broken parts and loads the rest.
 
@@ -195,7 +196,7 @@ A BetterMob carries the tag `bettermob.mob.<id>`, so it stays a BetterMob after 
 | Change of dimension | Registered again in the new dimension, `~onLoad` runs | Kept |
 | Server stop | All mobs are taken off the list | Cleared |
 
-A `delay` that is still waiting when its mob dies or unloads is dropped.
+A `delay` that is still waiting when its mob dies, unloads or changes the dimension is dropped.
 
 ## Moving a Paper setup to Fabric
 

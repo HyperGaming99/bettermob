@@ -59,10 +59,7 @@ record FabricDefinitions<T>(Map<String, T> values, Map<String, String> fingerpri
 
     static Map<String, ConfigSection> topLevel(String fileId, ConfigSection root) {
         Map<String, ConfigSection> sections = new LinkedHashMap<>();
-        for (String id : root.getKeys(false)) {
-            ConfigSection section = root.getConfigurationSection(id);
-            if (section != null) sections.put(id, section);
-        }
+        for (String id : root.getKeys(false)) sections.put(id, root.getConfigurationSection(id));
         return sections;
     }
 
@@ -76,6 +73,10 @@ record FabricDefinitions<T>(Map<String, T> values, Map<String, String> fingerpri
             return;
         }
         found.forEach((id, section) -> {
+            if (section == null) {
+                errors.accept(new ReloadError(name, id, "expected indented fields below this key"));
+                return;
+            }
             String key = id.toLowerCase(Locale.ROOT);
             if (values.containsKey(key)) {
                 duplicate.accept(id);

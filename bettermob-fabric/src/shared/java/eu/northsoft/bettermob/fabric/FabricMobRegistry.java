@@ -69,12 +69,17 @@ public final class FabricMobRegistry {
     }
 
     FabricDefinitions<MobDefinition> read(Consumer<ReloadError> errors) {
-        return FabricDefinitions.readFolders(packScanner, "mobs", MobDefinitionParser::extractSections, FabricMobRegistry::parse, errors);
+        return FabricDefinitions.readFolders(packScanner, "mobs", FabricMobRegistry::sections, FabricMobRegistry::parse, errors);
     }
 
     void apply(FabricDefinitions<MobDefinition> definitions) {
         active = definitions;
         LOGGER.info("Loaded {} BetterMob definition(s)", definitions.values().size());
+    }
+
+    private static Map<String, ConfigSection> sections(String fileId, ConfigSection root) {
+        boolean manyMobs = !root.contains("Type") && root.getKeys(false).size() > 1;
+        return manyMobs ? FabricDefinitions.topLevel(fileId, root) : MobDefinitionParser.extractSections(fileId, root);
     }
 
     private static MobDefinition parse(String id, ConfigSection section, BiConsumer<String, String> fieldError) {
