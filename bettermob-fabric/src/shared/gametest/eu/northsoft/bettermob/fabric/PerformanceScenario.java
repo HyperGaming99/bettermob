@@ -15,12 +15,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 final class PerformanceScenario extends GameScript {
     private static final boolean ENABLED = System.getenv("BETTERMOB_BENCHMARK") != null;
@@ -58,6 +60,10 @@ final class PerformanceScenario extends GameScript {
         ReloadReport reload(FabricMobManager manager) {
             return FabricReload.run(scanner, items, drops, skills, mobs, spawners, manager);
         }
+
+        void delete() {
+            PerformanceScenario.delete(scanner.dataFolder());
+        }
     }
 
     PerformanceScenario(GameServer server) {
@@ -74,15 +80,18 @@ final class PerformanceScenario extends GameScript {
             for (int i = 0; i < 30; i++) living.add(spawnAs(pack.mobs().get("bench_" + i), spot));
             pack.reload(mod.mobManager());
             int mobs = mod.mobManager().activeMobs().size();
+            int tasks = scheduler.pending();
             for (int i = 0; i < 100; i++) {
                 ReloadReport report = pack.reload(mod.mobManager());
                 server.check(!report.isRejected(), "A reload was rejected: " + report.errors());
             }
             server.check(mod.mobManager().activeMobs().size() == mobs, "The reloads changed the number of mobs");
+            server.check(scheduler.pending() == tasks, "The reloads changed the number of waiting tasks");
             server.check(pack.mobs().all().size() == 50 && pack.skills().ids().size() == 50, "The reloads changed the number of definitions");
             living.forEach(entity -> server.check(mod.mobManager().get(entity.uuid()).entity() == entity, "A reload registered a mob again"));
             living.forEach(PlatformLivingEntity::remove);
             living.forEach(entity -> server.check(mod.mobManager().get(entity.uuid()) == null, "A removed mob is still registered"));
+            pack.delete();
             force(spot, false);
         });
     }
@@ -117,9 +126,9 @@ final class PerformanceScenario extends GameScript {
         });
         for (int count : new int[]{100, 500, 1000}) {
             run(() -> populate("bench_plain", "Type: COW\n", count));
-            run(() -> report(count + " mobs without skills", measure(300, this::tickOnce), count, "mob and tick"));
+            run(() -> reportTicks(count + " mobs without skills", count));
             run(() -> populate("bench_typical", TYPICAL, count));
-            run(() -> report(count + " typical mobs", measure(300, this::tickOnce), count, "mob and tick"));
+            run(() -> reportTicks(count + " typical mobs", count));
         }
         run(this::measureLines);
         run(this::measureMemoryPerMob);
@@ -134,6 +143,7 @@ final class PerformanceScenario extends GameScript {
 
     private void tickOnce() {
         scheduler.tick();
+        mod.spawnerManager().tick();
         mod.mobManager().tick();
     }
 
@@ -165,16 +175,22 @@ final class PerformanceScenario extends GameScript {
             pack.reload(mod.mobManager());
             long loaded = usedHeap();
             double[] millis = new double[ROUNDS];
+            double[] clock = new double[ROUNDS];
             for (int round = -3; round < ROUNDS; round++) {
+                long started = System.nanoTime();
                 long start = THREADS.getCurrentThreadCpuTime();
                 pack.reload(mod.mobManager());
-                if (round >= 0) millis[round] = (THREADS.getCurrentThreadCpuTime() - start) / 1e6;
+                if (round < 0) continue;
+                millis[round] = (THREADS.getCurrentThreadCpuTime() - start) / 1e6;
+                clock[round] = (System.nanoTime() - started) / 1e6;
             }
             for (int i = 0; i < 100; i++) pack.reload(mod.mobManager());
             long after = usedHeap();
+            pack.delete();
             Arrays.sort(millis);
-            log("reload with %d mobs, skills, items and drop tables each: %.1f ms (%.1f to %.1f), definitions %d KB, heap after 110 reloads %+d KB",
-                    size, millis[ROUNDS / 2], millis[0], millis[ROUNDS - 1], (loaded - before) / 1024, (after - loaded) / 1024);
+            Arrays.sort(clock);
+            log("reload with %d mobs, skills, items and drop tables each: %.1f ms (%.1f to %.1f), by the clock %.1f ms, definitions %d KB, heap after 110 reloads %+d KB",
+                    size, millis[ROUNDS / 2], millis[0], millis[ROUNDS - 1], clock[ROUNDS / 2], (loaded - before) / 1024, (after - loaded) / 1024);
         }
     }
 
@@ -197,6 +213,20 @@ final class PerformanceScenario extends GameScript {
     private void report(String name, double[] result, int divisor, String unit) {
         log("%s: %.1f us (%.1f to %.1f), %.0f bytes; per %s %.0f ns, %.0f bytes", name, result[0] / 1e3, result[1] / 1e3, result[2] / 1e3,
                 result[3], unit, result[0] / divisor, result[3] / divisor);
+    }
+
+    private void reportTicks(String name, int mobs) {
+        report(name, measure(300, this::tickOnce), mobs, "mob and tick");
+        double[] worst = new double[ROUNDS];
+        for (int round = 0; round < ROUNDS; round++) {
+            for (int i = 0; i < 100; i++) {
+                long start = THREADS.getCurrentThreadCpuTime();
+                tickOnce();
+                worst[round] = Math.max(worst[round], (THREADS.getCurrentThreadCpuTime() - start) / 1e3);
+            }
+        }
+        Arrays.sort(worst);
+        log("%s, most expensive tick of 100: %.0f us (%.0f to %.0f)", name, worst[ROUNDS / 2], worst[0], worst[ROUNDS - 1]);
     }
 
     private static void log(String text, Object... values) {
@@ -244,6 +274,7 @@ final class PerformanceScenario extends GameScript {
             Path data = Files.createTempDirectory("bettermob-pulse");
             write(data.resolve("skills/pulse.yml"), PULSE);
             mod.skillRegistry().apply(new FabricSkillRegistry(new FabricPackScanner(data)).read(error -> server.check(false, error.toString())));
+            delete(data);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
@@ -265,6 +296,14 @@ final class PerformanceScenario extends GameScript {
                     new FabricMobRegistry(scanner), new FabricSpawnerManager(mod, data.resolve("spawners.yml")));
             pack.mobs().load();
             return pack;
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private static void delete(Path folder) {
+        try (Stream<Path> files = Files.walk(folder)) {
+            files.sorted(Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
