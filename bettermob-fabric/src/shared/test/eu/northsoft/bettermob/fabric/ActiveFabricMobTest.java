@@ -85,6 +85,111 @@ class ActiveFabricMobTest {
     }
 
     @Test
+    void phaseReplacesTriggersAndHealingBackRunsNoStartSkills() {
+        String yaml = """
+                Type: ZOMBIE
+                Display: 'Base'
+                Health: 100
+                Skills:
+                  - test_step{s=base} ~onDamaged
+                Phases:
+                  - Health: '<70%'
+                    Display: 'First'
+                    Skills:
+                      - test_step{s=first} ~onPhase
+                      - test_step{s=hurt} ~onDamaged
+                  - Health: '<30%'
+                    OnStart:
+                      - test_step{s=second}
+                """;
+        MobDefinition def = MobDefinitionParser.parse("boss", YamlConfig.load(yaml), err -> {});
+        MockLivingEntity entity = new MockLivingEntity();
+        ActiveFabricMob mob = new ActiveFabricMob(entity.uuid(), def, entity);
+        CoreSkillEngine engine = new CoreSkillEngine();
+        List<String> executed = new ArrayList<>();
+        engine.registerMechanic("test_step", (ctx, target, params) -> executed.add(params.get("s")));
+        var damaged = MobDefinition.SkillTrigger.Trigger.DAMAGED;
+
+        assertEquals(def.triggersOf(damaged), mob.triggersOf(damaged));
+
+        entity.health(60);
+        mob.checkPhases(engine, null);
+        assertEquals("First", entity.customName());
+        assertEquals(def.phases.get(0).triggersOf(damaged), mob.triggersOf(damaged));
+
+        entity.health(20);
+        mob.checkPhases(engine, null);
+        assertEquals("Base", entity.customName());
+        assertEquals(List.of(), mob.triggersOf(damaged));
+
+        entity.health(60);
+        mob.checkPhases(engine, null);
+        entity.health(100);
+        mob.checkPhases(engine, null);
+        assertEquals(-1, mob.currentPhaseIndex());
+        assertEquals("Base", entity.customName());
+        assertEquals(def.triggersOf(damaged), mob.triggersOf(damaged));
+        assertEquals(List.of("first", "second"), executed);
+    }
+
+    @Test
+    void reloadShowsTheNewPhaseWithoutStartSkills() {
+        MobDefinition plain = MobDefinitionParser.parse("boss", YamlConfig.load("Type: ZOMBIE\nDisplay: 'Base'\n"), err -> {});
+        MobDefinition phased = MobDefinitionParser.parse("boss", YamlConfig.load("""
+                Type: ZOMBIE
+                Display: 'Base'
+                Phases:
+                  - Health: '<50%'
+                    Display: 'Angry'
+                    OnStart:
+                      - test_step
+                """), err -> {});
+        MockLivingEntity entity = new MockLivingEntity();
+        entity.health(40);
+        ActiveFabricMob mob = new ActiveFabricMob(entity.uuid(), plain, entity);
+
+        mob.updateDefinition(phased, null);
+        assertEquals("Angry", entity.customName());
+        assertEquals(0, mob.currentPhaseIndex());
+
+        mob.updateDefinition(plain, null);
+        assertEquals("Base", entity.customName());
+        assertEquals(-1, mob.currentPhaseIndex());
+    }
+
+    @Test
+    void startSkillThatReachesTheNextPhaseKeepsPhaseTriggersApart() {
+        String yaml = """
+                Type: ZOMBIE
+                Health: 100
+                Phases:
+                  - Health: '<70%'
+                    OnStart:
+                      - hurt_self
+                    Skills:
+                      - test_step{s=first} ~onPhase
+                  - Health: '<30%'
+                    Skills:
+                      - test_step{s=second} ~onPhase
+                """;
+        MobDefinition def = MobDefinitionParser.parse("boss", YamlConfig.load(yaml), err -> {});
+        MockLivingEntity entity = new MockLivingEntity();
+        ActiveFabricMob mob = new ActiveFabricMob(entity.uuid(), def, entity);
+        CoreSkillEngine engine = new CoreSkillEngine();
+        List<String> executed = new ArrayList<>();
+        engine.registerMechanic("test_step", (ctx, target, params) -> executed.add(params.get("s")));
+        engine.registerMechanic("hurt_self", (ctx, target, params) -> {
+            entity.health(10);
+            mob.checkPhases(engine, null);
+        });
+
+        entity.health(60);
+        mob.checkPhases(engine, null);
+        assertEquals(List.of("second", "first"), executed);
+        assertEquals(1, mob.currentPhaseIndex());
+    }
+
+    @Test
     void firesHealthTriggerOnlyWhenCrossingThreshold() {
         String yaml = """
                 Type: ZOMBIE

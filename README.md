@@ -72,10 +72,10 @@ BetterMob runs on **Folia** and **Paper** as a plugin, and on **Fabric and Quilt
 |---|---|---|
 | **YAML Mob Definitions** | ✅ `plugins/BetterMob/mobs/*.yml` | ✅ `config/bettermob/mobs/*.yml` |
 | **3D Models** | ✅ [BetterModel](https://modrinth.com/plugin/bettermodel) & [ModelEngine](https://www.spigotmc.org/resources/model-engine-4.108821/) | ✅ [BetterModel-Fabric](https://modrinth.com/mod/bettermodel) |
-| **Skill Engine** (Triggers, Conditions, Targeters) | ✅ Full | ✅ Core targeters plus named/inline skills, arguments, cooldowns and delays |
+| **Skill Engine** (Triggers, Conditions, Targeters) | ✅ Full | ⚠️ A part of them, see [Feature parity](https://github.com/HyperGaming99/bettermob/wiki/Feature-Parity) |
 | **Core Mechanics** (`model`, `damage`, `heal`, `msg`, `sound`, `velocity`, `potion`, `ignite`, `lightning`) | ✅ Full | ✅ Full |
 | **`~onHeal` Trigger** | ✅ Full | ✅ Full |
-| **Boss Fights & Health Phases** | ✅ Full | ✅ Full |
+| **Boss Fights & Health Phases** | ✅ Full | ⚠️ Phases with name, model and skills; no boss bar, phase options or equipment |
 | **Custom Drops & Experience** | ✅ Full | ✅ Full |
 | **Spawners** | ✅ `plugins/BetterMob/spawners.yml` | ✅ `config/bettermob/spawners.yml` |
 | **Commands** (`/bettermob spawn`, `/bettermob reload`) | ✅ Full | ✅ Full |

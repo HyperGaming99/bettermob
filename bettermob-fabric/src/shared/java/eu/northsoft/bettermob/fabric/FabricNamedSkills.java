@@ -29,6 +29,11 @@ final class FabricNamedSkills {
     static void register(CoreSkillEngine engine, FabricSkillRegistry registry, PlatformScheduler scheduler) {
         FabricNamedSkills skills = new FabricNamedSkills(engine, registry);
         engine.setDelayHandler((context, ticks, continuation) -> scheduler.runLater(context.caster(), ticks, continuation));
+        engine.setSkillCaller((id, context, target, params) -> {
+            if (registry.get(id) == null) return false;
+            skills.run(params, context, target, id);
+            return true;
+        });
         engine.registerMechanic("skill", (context, target, params) ->
                 skills.run(params, context, target, Params.firstParam(params, "s", "skill", "skills")));
         engine.registerMechanic("randomskill", (context, target, params) -> {
@@ -36,7 +41,7 @@ final class FabricNamedSkills {
             if (list == null) return;
             String[] ids = Params.stripQuotes(list).split(",");
             if (ids.length == 0) return;
-            skills.run(Params.without(params, "s"), context, target, ids[ThreadLocalRandom.current().nextInt(ids.length)]);
+            skills.runNamed(ids[ThreadLocalRandom.current().nextInt(ids.length)].trim(), context.withArguments(Arguments.from(params)));
         });
         engine.registerMechanic("sudoskill", (context, target, params) -> {
             if (!(target.entity() instanceof PlatformLivingEntity executor)) return;
@@ -55,9 +60,9 @@ final class FabricNamedSkills {
                 && context.caster() != null && !living.uuid().equals(context.caster().uuid())) {
             child = context.withTrigger(living);
         }
-        child = child.withArguments(Arguments.from(params));
-        if (id.startsWith("[")) engine.executeInline(id, child);
-        else runNamed(id, child);
+        Map<String, String> arguments = Arguments.from(params);
+        if (id.startsWith("[")) engine.executeInline(id, child.withArguments(Arguments.withDefaults(arguments, child.arguments())));
+        else runNamed(id, child.withArguments(arguments));
     }
 
     private void runNamed(String id, CoreSkillContext context) {

@@ -373,7 +373,7 @@ public final class SkillEngine implements Listener {
                 return false;
             }
             boolean passes = onTrigger
-                    ? conditionPasses(inline.substring(1), context, Target.ofEntity(context.trigger()))
+                    ? triggerPasses(inline.substring(1), context)
                     : conditionPasses(inline, context, null);
             if (mechanic.negated() == passes) {
                 if (debug.verbose()) debug.verbose("mechanic '" + mechanic.name() + "' skipped: inline condition", subject(context.caster()));
@@ -452,6 +452,16 @@ public final class SkillEngine implements Listener {
             else if (target.location() != null) Tasks.runOwnedAt(plugin, target.location(), run, deferral::complete);
             else run.run();
         }
+    }
+
+    private static final Set<String> ABOUT_THE_CASTER = Set.of("onground", "sneaking", "crouching", "health", "world", "biome", "time", "day",
+            "gamemode", "outside", "holding", "moving", "ismoving", "playerwithin", "playersinradius", "onblock", "hastag", "hasaura", "faction");
+
+    private boolean triggerPasses(String raw, SkillContext context) {
+        Condition condition = Condition.parse(raw);
+        SkillContext tested = condition == null || !ABOUT_THE_CASTER.contains(condition.name()) ? context
+                : new SkillContext(context.trigger(), context.caster(), context.event(), context.origin(), false, context.variables(), context.arguments());
+        return conditionPasses(raw, tested, Target.ofEntity(context.trigger()));
     }
 
     private boolean conditionPasses(String raw, SkillContext context, Target targetOverride) {

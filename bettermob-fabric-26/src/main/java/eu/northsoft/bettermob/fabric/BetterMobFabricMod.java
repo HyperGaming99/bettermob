@@ -65,15 +65,8 @@ public final class BetterMobFabricMod implements ModInitializer {
             }
         });
 
-        skillEngine.registerMechanic("damage", (ctx, target, params) -> {
-            if (target.entity() instanceof eu.northsoft.bettermob.platform.PlatformLivingEntity living) {
-                double amount = eu.northsoft.bettermob.skill.Params.parseNumber(params.getOrDefault("amount", params.get("a")), 1.0);
-                living.damage(amount, ctx.caster());
-            }
-        });
-
         skillEngine.registerMechanic("heal", (ctx, target, params) -> {
-            if (target.entity() instanceof eu.northsoft.bettermob.platform.PlatformLivingEntity living) {
+            if (target.entity() instanceof eu.northsoft.bettermob.platform.PlatformLivingEntity living && !living.isDead()) {
                 double amount = eu.northsoft.bettermob.skill.Params.parseNumber(params.getOrDefault("amount", params.get("a")), 1.0);
                 double current = living.health();
                 double max = living.maxHealth();
@@ -92,7 +85,10 @@ public final class BetterMobFabricMod implements ModInitializer {
             String tableId = params.getOrDefault("table", params.get("droptable"));
             if (tableId == null) return;
             DropTable table = dropRegistry.get(tableId);
-            if (table == null) return;
+            if (table == null) {
+                LOGGER.warn("Unknown drop table '{}' in a loot line", tableId);
+                return;
+            }
             var result = dropRegistry.roll(table);
             Position pos = target.position();
             if (pos == null && ctx.caster() != null) pos = ctx.caster().position();

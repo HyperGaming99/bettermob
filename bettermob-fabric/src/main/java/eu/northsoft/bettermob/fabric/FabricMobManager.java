@@ -105,7 +105,7 @@ public final class FabricMobManager {
             if (mob.definition() != null) {
                 MobDefinition newDef = registry.get(mob.definition().id);
                 if (newDef != null) {
-                    mob.updateDefinition(newDef);
+                    mob.updateDefinition(newDef, mod);
                     updated++;
                 }
             }
@@ -117,17 +117,17 @@ public final class FabricMobManager {
         if (entity == null || amount <= 0) return;
         ActiveFabricMob mob = activeMobs.get(entity.getUuid());
         if (mob == null) return;
-        CoreSkillContext ctx = new CoreSkillContext(mob.entity(), null);
-        triggerGuard.run(entity.getUuid() + ":HEAL", () -> {
-            for (var trigger : mob.definition().triggersOf(MobDefinition.SkillTrigger.Trigger.HEAL)) {
-                skillEngine.executeStep(trigger.step(), ctx);
-            }
-        });
+        checkHealth(mob);
+        fire(mob, MobDefinition.SkillTrigger.Trigger.HEAL, null);
+    }
+
+    private void checkHealth(ActiveFabricMob mob) {
         mob.checkPhases(skillEngine, mod);
-        var crossed = mob.crossedHealthTriggers(entity.getHealth(), entity.getMaxHealth());
-        triggerGuard.run(entity.getUuid() + ":HEALTH", () -> {
+        CoreSkillContext context = new CoreSkillContext(mob.entity());
+        var crossed = mob.crossedHealthTriggers(mob.entity().health(), mob.entity().maxHealth());
+        triggerGuard.run(mob.uuid() + ":HEALTH", () -> {
             for (var trigger : crossed) {
-                skillEngine.executeStep(trigger.step(), ctx);
+                skillEngine.executeStep(trigger.step(), context);
             }
         });
     }
@@ -141,56 +141,16 @@ public final class FabricMobManager {
         });
 
         ServerLivingEntityEvents.AFTER_DAMAGE.register((victim, source, baseDamageTaken, damageTaken, blocked) -> {
-            LivingEntity attacker = resolveAttacker(source);
-            ActiveFabricMob victimMob = activeMobs.get(victim.getUuid());
-            if (victimMob != null) {
-                CoreSkillContext ctx = new CoreSkillContext(
-                        victimMob.entity(),
-                        attacker != null ? FabricAdapters.living(attacker) : null
-                );
-                triggerGuard.run(victim.getUuid() + ":DAMAGED", () -> {
-                    for (var trigger : victimMob.definition().triggersOf(MobDefinition.SkillTrigger.Trigger.DAMAGED)) {
-                        skillEngine.executeStep(trigger.step(), ctx);
-                    }
-                });
-                victimMob.checkPhases(skillEngine, mod);
-                var crossed = victimMob.crossedHealthTriggers(victim.getHealth(), victim.getMaxHealth());
-                triggerGuard.run(victim.getUuid() + ":HEALTH", () -> {
-                    for (var trigger : crossed) {
-                        skillEngine.executeStep(trigger.step(), ctx);
-                    }
-                });
-            }
-
-            if (attacker != null) {
-                ActiveFabricMob attackerMob = activeMobs.get(attacker.getUuid());
-                if (attackerMob != null) {
-                    CoreSkillContext ctx = new CoreSkillContext(
-                            attackerMob.entity(),
-                            FabricAdapters.living(victim)
-                    );
-                    triggerGuard.run(attacker.getUuid() + ":ATTACK", () -> {
-                        for (var trigger : attackerMob.definition().triggersOf(MobDefinition.SkillTrigger.Trigger.ATTACK)) {
-                            skillEngine.executeStep(trigger.step(), ctx);
-                        }
-                    });
-                }
-            }
+            fireHit(victim, source);
+            ActiveFabricMob mob = activeMobs.get(victim.getUuid());
+            if (mob != null) checkHealth(mob);
         });
 
         ServerLivingEntityEvents.AFTER_DEATH.register((victim, source) -> {
+            fireHit(victim, source);
             ActiveFabricMob mob = activeMobs.remove(victim.getUuid());
             if (mob == null) return;
-            LivingEntity killer = resolveAttacker(source);
-            CoreSkillContext ctx = new CoreSkillContext(
-                    mob.entity(),
-                    killer != null ? FabricAdapters.living(killer) : null
-            );
-            triggerGuard.run(victim.getUuid() + ":DEATH", () -> {
-                for (var trigger : mob.definition().triggersOf(MobDefinition.SkillTrigger.Trigger.DEATH)) {
-                    skillEngine.executeStep(trigger.step(), ctx);
-                }
-            });
+            fire(mob, MobDefinition.SkillTrigger.Trigger.DEATH, FabricAdapters.living(resolveAttacker(source)));
             if (mob.definition().drops != null && mob.entity() != null && mob.entity().world() != null) {
                 var dropResult = mod.dropRegistry() != null
                         ? mod.dropRegistry().roll(mob.definition().drops)
@@ -211,15 +171,7 @@ public final class FabricMobManager {
             if (mob.definition().options != null && !mob.definition().options.interactable()) {
                 return ActionResult.FAIL;
             }
-            CoreSkillContext ctx = new CoreSkillContext(
-                    mob.entity(),
-                    FabricAdapters.living(player)
-            );
-            triggerGuard.run(entity.getUuid() + ":INTERACT", () -> {
-                for (var trigger : mob.definition().triggersOf(MobDefinition.SkillTrigger.Trigger.INTERACT)) {
-                    skillEngine.executeStep(trigger.step(), ctx);
-                }
-            });
+            fire(mob, MobDefinition.SkillTrigger.Trigger.INTERACT, FabricAdapters.living(player));
             return ActionResult.PASS;
         });
 
@@ -237,7 +189,7 @@ public final class FabricMobManager {
                 }
                 mob.tick();
                 triggerGuard.run(mob.entity().uuid() + ":TIMER", () -> {
-                    for (var trigger : mob.definition().triggersOf(MobDefinition.SkillTrigger.Trigger.TIMER)) {
+                    for (var trigger : mob.triggersOf(MobDefinition.SkillTrigger.Trigger.TIMER)) {
                         int interval = trigger.timerTicks() > 0 ? trigger.timerTicks() : 20;
                         if (mob.ticksAlive() % interval == 0) {
                             skillEngine.executeStep(trigger.step(), new CoreSkillContext(mob.entity()));
@@ -266,7 +218,7 @@ public final class FabricMobManager {
             }
             mob.restorePhase(mod);
             CoreSkillContext ctx = new CoreSkillContext(adapted);
-            for (var trigger : definition.triggersOf(MobDefinition.SkillTrigger.Trigger.LOAD)) {
+            for (var trigger : mob.triggersOf(MobDefinition.SkillTrigger.Trigger.LOAD)) {
                 skillEngine.executeStep(trigger.step(), ctx);
             }
         });
@@ -278,6 +230,30 @@ public final class FabricMobManager {
             }
             if (entity.getRemovalReason() != Entity.RemovalReason.CHANGED_DIMENSION) {
                 skillEngine.state().forget(entity.getUuid());
+            }
+        });
+    }
+
+    private void fireHit(LivingEntity victim, DamageSource source) {
+        Entity direct = source.getSource();
+        if (direct == null) return;
+        LivingEntity attacker = resolveAttacker(source);
+        ActiveFabricMob victimMob = activeMobs.get(victim.getUuid());
+        if (victimMob != null) {
+            fire(victimMob, MobDefinition.SkillTrigger.Trigger.DAMAGED, FabricAdapters.living(attacker));
+        }
+        if (direct != attacker || skillEngine.state().isApplyingDamage()) return;
+        ActiveFabricMob attackerMob = activeMobs.get(attacker.getUuid());
+        if (attackerMob != null) {
+            fire(attackerMob, MobDefinition.SkillTrigger.Trigger.ATTACK, FabricAdapters.living(victim));
+        }
+    }
+
+    private void fire(ActiveFabricMob mob, MobDefinition.SkillTrigger.Trigger type, PlatformLivingEntity other) {
+        CoreSkillContext context = new CoreSkillContext(mob.entity(), other);
+        triggerGuard.run(mob.uuid() + ":" + type, () -> {
+            for (var trigger : mob.triggersOf(type)) {
+                skillEngine.executeStep(trigger.step(), context);
             }
         });
     }

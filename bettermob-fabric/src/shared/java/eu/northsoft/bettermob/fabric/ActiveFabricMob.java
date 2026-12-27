@@ -35,10 +35,12 @@ public final class ActiveFabricMob {
         return definition;
     }
 
-    public void updateDefinition(MobDefinition newDefinition) {
-        if (newDefinition != null) {
-            this.definition = newDefinition;
-        }
+    public void updateDefinition(MobDefinition newDefinition, BetterMobFabricMod mod) {
+        if (newDefinition == null) return;
+        boolean wasInPhase = currentPhase() != null;
+        this.definition = newDefinition;
+        this.currentPhaseIndex = selectPhase();
+        if (entity != null && (wasInPhase || currentPhase() != null)) applyPhaseLook(mod);
     }
 
     public PlatformLivingEntity entity() {
@@ -63,7 +65,7 @@ public final class ActiveFabricMob {
         lastHealth = health;
         if (health <= 0) return List.of();
         List<MobDefinition.SkillTrigger> crossed = new ArrayList<>();
-        for (var trigger : definition.triggersOf(MobDefinition.SkillTrigger.Trigger.HEALTH)) {
+        for (var trigger : triggersOf(MobDefinition.SkillTrigger.Trigger.HEALTH)) {
             if (trigger.health() != null && trigger.health().matches(health, maxHealth) && !trigger.health().matches(before, maxHealth)) {
                 crossed.add(trigger);
             }
@@ -75,42 +77,49 @@ public final class ActiveFabricMob {
         return currentPhaseIndex;
     }
 
+    public List<MobDefinition.SkillTrigger> triggersOf(MobDefinition.SkillTrigger.Trigger type) {
+        MobPhase phase = currentPhase();
+        return phase == null ? definition.triggersOf(type) : phase.triggersOf(type);
+    }
+
+    private MobPhase currentPhase() {
+        return currentPhaseIndex < 0 || currentPhaseIndex >= definition.phases.size() ? null : definition.phases.get(currentPhaseIndex);
+    }
+
+    private int selectPhase() {
+        return !definition.hasPhases() || entity == null ? -1 : MobPhase.select(definition.phases, entity.health(), entity.maxHealth());
+    }
+
     public void restorePhase(BetterMobFabricMod mod) {
         if (!definition.hasPhases() || entity == null || !entity.isValid()) return;
-        currentPhaseIndex = MobPhase.select(definition.phases, entity.health(), entity.maxHealth());
-        if (currentPhaseIndex == -1) return;
-        MobPhase phase = definition.phases.get(currentPhaseIndex);
-        if (phase.display() != null && !phase.display().isBlank()) {
-            entity.customName(phase.display().replace('&', '§'));
-            entity.customNameVisible(true);
-        }
-        if (phase.model() != null && mod != null && mod.platform() != null) {
-            mod.platform().model("bettermodel").ifPresent(model -> model.attach(entity, phase.model()));
-        }
+        currentPhaseIndex = selectPhase();
+        if (currentPhase() != null) applyPhaseLook(mod);
     }
 
     public void checkPhases(CoreSkillEngine engine, BetterMobFabricMod mod) {
         if (!definition.hasPhases() || entity == null || !entity.isValid()) return;
-        int nextPhase = MobPhase.select(definition.phases, entity.health(), entity.maxHealth());
-        if (nextPhase != -1 && nextPhase != currentPhaseIndex) {
-            currentPhaseIndex = nextPhase;
-            MobPhase phase = definition.phases.get(nextPhase);
-            if (phase.display() != null && !phase.display().isBlank()) {
-                entity.customName(phase.display().replace('&', '§'));
-                entity.customNameVisible(true);
-            }
-            if (phase.model() != null && mod != null && mod.platform() != null && mod.platform().model("bettermodel").isPresent()) {
-                mod.platform().model("bettermodel").get().attach(entity, phase.model());
-            }
-            if (phase.start() != null) {
-                CoreSkillContext ctx = new CoreSkillContext(entity);
-                for (var step : phase.start()) {
-                    engine.executeStep(step, ctx);
-                }
-            }
-            for (var trigger : phase.triggersOf(MobDefinition.SkillTrigger.Trigger.PHASE)) {
-                engine.executeStep(trigger.step(), new CoreSkillContext(entity));
-            }
+        int previous = currentPhaseIndex;
+        currentPhaseIndex = selectPhase();
+        if (currentPhaseIndex == previous) return;
+        applyPhaseLook(mod);
+        if (currentPhaseIndex < previous) return;
+        MobPhase entered = currentPhase();
+        CoreSkillContext context = new CoreSkillContext(entity);
+        for (var step : entered.start()) engine.executeStep(step, context);
+        for (var trigger : entered.triggersOf(MobDefinition.SkillTrigger.Trigger.PHASE)) engine.executeStep(trigger.step(), context);
+    }
+
+    private void applyPhaseLook(BetterMobFabricMod mod) {
+        MobPhase phase = currentPhase();
+        String display = phase != null && phase.display() != null ? phase.display() : definition.displayName;
+        if (display != null && !display.isBlank()) {
+            entity.customName(display.replace('&', '§'));
+            entity.customNameVisible(true);
+        }
+        boolean modelChanges = definition.phases.stream().anyMatch(value -> value.model() != null);
+        String model = phase != null && phase.model() != null ? phase.model() : definition.modelId;
+        if (modelChanges && model != null && mod != null && mod.platform() != null) {
+            mod.platform().model("bettermodel").ifPresent(service -> service.attach(entity, model));
         }
     }
 }

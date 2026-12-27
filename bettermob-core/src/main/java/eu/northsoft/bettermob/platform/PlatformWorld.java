@@ -26,6 +26,10 @@ public interface PlatformWorld {
         return false;
     }
 
+    default boolean breakBlock(int x, int y, int z) {
+        return setBlock(x, y, z, "minecraft:air");
+    }
+
     default void playSound(Position position, String soundKey, float volume, float pitch) {}
 
     default void strikeLightning(Position position, boolean damage) {}

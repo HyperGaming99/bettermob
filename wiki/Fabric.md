@@ -13,7 +13,7 @@ For Paper or Folia, use the plugin JAR and follow [Installation](Installation). 
 
 These are separate builds. Choose the file for the exact Minecraft line you run. Fabric Loader and Fabric API must also match that Minecraft version. The v1.3.0 release was built with Fabric Loader 0.20.1. Quilt users need the Quilt Loader and its Fabric API compatibility layer for the matching Minecraft version; check Quilt compatibility for that game build before deploying.
 
-BetterMob is in early access on Fabric. The [README feature matrix](https://github.com/HyperGaming99/bettermob#-platform-feature-matrix) and [v1.4.0 parity tracker](https://github.com/HyperGaming99/bettermob/issues/473) describe current platform differences. The v1.3.0 release is the latest published release; the `dev` branch for v1.4.0 has additional Fabric mechanics that are not in v1.3.0 yet.
+BetterMob is in early access on Fabric. [Feature parity](Feature-Parity) lists every trigger, mechanic, targeter and condition with its state on Paper and Fabric. The v1.3.0 release is the latest published release; the `dev` branch for v1.4.0 has additional Fabric mechanics that are not in v1.3.0 yet.
 
 ## Install
 
@@ -94,7 +94,7 @@ guardian_burst:
 
 `skill{s=guardian_burst;hit=6}` calls the named skill and overrides its default `hit` argument. Named skills can call other named skills, use inline skills such as `skill{s=[ - sound{s=entity.zombie.ambient} @self ]}`, and use `Conditions`, `TargetConditions` and `Cooldown`. `delay <ticks>` pauses the remaining lines and resumes them on a later server tick.
 
-The engine supports only a subset of Paper mechanics, triggers, conditions and targeters on Fabric. The v1.3.0 release includes core mechanics such as `damage`, `heal`, `message`/`msg`, `actionbar`, `sound`, `velocity`, `potion`, `ignite`, `lightning`, `loot` and `model`. The v1.4.0 `dev` branch adds `remove`, `setname`, `setgravity`, `freeze`, `potionclear`, `setrotation`, `setpitch`, `setblock`, `breakblock`, `teleporty` and entity-targeted `teleport`. `setblock` and `breakblock` act on the target location's block; `breakblock` removes it without drops. `teleport` moves the caster to an entity in the same dimension and preserves its facing. See [Skills](Skills) and the feature matrix before moving a complex pack. A mechanic or targeter that the Fabric build does not know is logged and skipped.
+Fabric supports a subset of the Paper mechanics, triggers, conditions and targeters. `setblock` and `breakblock` act on the block at the target location; `breakblock` drops nothing unless `usetool=true`. `teleport` moves the caster to an entity in the same dimension and keeps its facing. A mechanic or targeter that Fabric does not know is logged once and skipped. Check [Feature parity](Feature-Parity) before you move a complex pack.
 
 ### Custom item definition
 
@@ -210,10 +210,10 @@ Paper configuration is not a drop-in Fabric configuration. Do not copy Paper's `
 
 ## Current Fabric limitations
 
-- Fabric runs the shared core skill engine, not the full Paper skill registry. Named skill files, nested named calls, inline skills, arguments, cooldowns and delays are supported; Paper-only mechanics, conditions and targeters still need replacing.
+- Fabric runs the shared core skill engine, not the full Paper skill registry. [Feature parity](Feature-Parity) shows what is missing.
 - Custom item definitions can be used for drops, but item trigger skills are not wired up yet.
 - Model support is through BetterModel-Fabric when installed. ModelEngine, WorldGuard, PlaceholderAPI and Folia are Paper/Bukkit integrations.
 - The Fabric mod does not expose Paper's `/bettermob validate` or Paper plugin commands and permissions.
-- Mob AI goals, plugin integrations and some Paper mob options do not have Fabric equivalents; unsupported configuration should be checked against the feature matrix.
+- Mob AI goals, plugin integrations and some Paper mob options do not have Fabric equivalents; check them on the [Feature parity](Feature-Parity) page and in a test world.
 
 If the mod fails to load, first confirm the Minecraft version matches the JAR, Fabric API and Loader. Then check Java (`java -version`), the server log, and that BetterMob is in `mods/` rather than `plugins/`. For content issues, confirm IDs and folder names, run `/bettermob reload verbose`, and test one mob definition without optional features.

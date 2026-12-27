@@ -89,6 +89,11 @@ public class FabricEntity implements PlatformEntity {
     }
 
     @Override
+    public String name() {
+        return entity.getName().getString();
+    }
+
+    @Override
     public String customName() {
         Component text = entity.getCustomName();
         return text != null ? text.getString() : null;
