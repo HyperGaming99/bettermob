@@ -10,6 +10,7 @@ import eu.northsoft.bettermob.platform.YamlConfig;
 import eu.northsoft.bettermob.skill.SkillStep;
 import eu.northsoft.bettermob.skill.core.CoreSkillContext;
 import eu.northsoft.bettermob.spawner.SpawnerDefinition;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -21,15 +22,28 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
 final class LifecycleScenario {
     private static final String WORLD = "minecraft:overworld";
     private static final String NETHER = "minecraft:the_nether";
     private static final int GROUND = 100;
+    private static final List<LifecycleScenario> RUNNING = new CopyOnWriteArrayList<>();
     private static final long STEP_NANOS = 60_000_000_000L;
     private static final Map<UUID, Integer> LOADS = new ConcurrentHashMap<>();
     private static final List<String> HITS = new CopyOnWriteArrayList<>();
+    private static final List<String> TASKS = new CopyOnWriteArrayList<>();
+    private static final List<String> CLICKS = new CopyOnWriteArrayList<>();
+    private static final Set<String> FOREIGN_THREADS = ConcurrentHashMap.newKeySet();
+    private static final AtomicLong SOAK_STEPS = new AtomicLong();
+    private static final int SOAK_MOBS = 30;
+    private static final int SOAK_TICKS = Integer.parseInt(System.getenv().getOrDefault("BETTERMOB_SOAK_TICKS", "600"));
+
+    static {
+        ServerTickEvents.END_SERVER_TICK.register(server ->
+                RUNNING.forEach(scenario -> scenario.server.onNextTick(scenario::tick)));
+    }
 
     private record Step(String name, BooleanSupplier ready, Runnable action) {}
 
@@ -42,11 +56,36 @@ final class LifecycleScenario {
 
     LifecycleScenario(GameServer server) {
         this.server = server;
+        RUNNING.add(this);
         mod.skillEngine().registerMechanic("gt_loaded", (context, target, params) ->
                 LOADS.merge(context.caster().uuid(), 1, Integer::sum));
         mod.skillEngine().registerMechanic("gt_hit", (context, target, params) ->
                 HITS.add(params.get("e") + (context.trigger() == null ? "" : " by other")));
+        mod.skillEngine().registerMechanic("gt_task", (context, target, params) -> TASKS.add(params.get("e")));
+        mod.skillEngine().registerMechanic("gt_click", (context, target, params) -> CLICKS.add(context.trigger().name()));
+        mod.skillEngine().registerMechanic("gt_broken", (context, target, params) -> {
+            throw new IllegalStateException("broken on purpose");
+        });
+        Thread serverThread = Thread.currentThread();
+        mod.skillEngine().registerMechanic("gt_step", (context, target, params) -> {
+            SOAK_STEPS.incrementAndGet();
+            if (Thread.currentThread() != serverThread) FOREIGN_THREADS.add(Thread.currentThread().toString());
+        });
         Map<String, MobDefinition> mobs = new LinkedHashMap<>();
+        mobs.put("gt_clicked", mob("gt_clicked", "Type: COW\nSkills:\n  - gt_click ~onInteract\n"));
+        mobs.put("gt_soak", mob("gt_soak", """
+                Type: COW
+                Skills:
+                  - gt_step ~onSpawn
+                  - gt_step ~onLoad
+                  - skill{s=[ - gt_step - delay 3 - gt_step ]} ~onTimer:10
+                  - damage{a=1;cd=1} @EIR{r=4;limit=1;conditions=[ - isCaster{} false ]} ~onTimer:20
+                  - gt_step ~onDamaged
+                  - heal{a=1} @self ~onDamaged
+                  - skill{s=[ - gt_step - delay 30 - gt_step{cd=600} ]} ~onDeath
+                """));
+        mobs.put("gt_worker", mob("gt_worker", "Type: COW\nSkills:\n  - gt_broken ~onTimer:5\n  - gt_task{e=timer} ~onTimer:5\n"
+                + "  - skill{s=[ - gt_task{e=death} - delay 30 - gt_task{e=after death} ]} ~onDeath\n"));
         mobs.put("gt_fighter", mob("gt_fighter", "Type: COW\nSkills:\n  - gt_hit{e=attack} ~onAttack\n"));
         mobs.put("gt_victim", mob("gt_victim", "Type: COW\nHealth: 100\nSkills:\n  - gt_hit{e=damaged} ~onDamaged\n  - heal{a=5} @self ~onDamaged\n  - gt_hit{e=death} ~onDeath\n  - heal{a=5} @self ~onDeath\n"));
         mobs.put("gt_cow", mob("gt_cow", "Type: COW\nSkills:\n  - gt_loaded @self ~onLoad\n"));
@@ -54,8 +93,17 @@ final class LifecycleScenario {
         mod.mobRegistry().apply(new FabricDefinitions<>(mobs, Map.of()));
     }
 
-    void tick() {
-        if (steps.isEmpty()) return;
+    private void tick() {
+        boolean passed = false;
+        try {
+            advance();
+            passed = true;
+        } finally {
+            if (!passed || steps.isEmpty()) RUNNING.remove(this);
+        }
+    }
+
+    private void advance() {
         Step step = steps.peek();
         if (!step.ready().getAsBoolean()) {
             if (deadline == 0) deadline = System.nanoTime() + STEP_NANOS;
@@ -172,6 +220,92 @@ final class LifecycleScenario {
             fighter[0].remove();
             force(spot, false);
         });
+    }
+
+    void tasksFollowTheMobAndTheServerThread() {
+        Position spot = chunkCenter(2050);
+        Thread[] threads = new Thread[2];
+        force(spot, true);
+        when("the chunk is loaded", () -> loaded(spot), () -> {
+            buildPen(spot);
+            server.check(world().spawn("not_a_mob", spot).isEmpty(), "An unknown mob type spawned something");
+            mob = spawn("gt_worker", spot);
+        });
+        when("a line after a failing one ran", () -> TASKS.contains("timer"), () -> {
+            threads[0] = Thread.currentThread();
+            Thread.startVirtualThread(() -> mod.platform().scheduler().runGlobal(() -> threads[1] = Thread.currentThread()));
+            mob.damage(10_000, null);
+            server.check(TASKS.contains("death"), "~onDeath did not run");
+        });
+        when("the task of the other thread ran", () -> threads[1] != null, () ->
+                server.check(threads[0] == threads[1], "A task of another thread ran on " + threads[1]));
+        pause(40);
+        run(() -> {
+            server.check(TASKS.contains("after death"), "The delayed line of ~onDeath did not run: " + TASKS);
+            force(spot, false);
+        });
+    }
+
+    void rightClickRunsInteractOnce() {
+        Position spot = chunkCenter(2070);
+        force(spot, true);
+        when("the chunk is loaded", () -> loaded(spot), () -> {
+            buildPen(spot);
+            mob = spawn("gt_clicked", spot);
+            player = server.joinPlayer();
+            player.teleport(spot);
+            server.rightClick(player, mob);
+            server.check(CLICKS.size() == 1, "One right click ran ~onInteract " + CLICKS.size() + " times");
+            mob.remove();
+            player.remove();
+            force(spot, false);
+        });
+    }
+
+    void longRunLeavesNothingBehind() {
+        Position spot = chunkCenter(2060);
+        FabricScheduler scheduler = (FabricScheduler) mod.platform().scheduler();
+        int[] state = new int[2];
+        force(spot, true);
+        when("the chunk is loaded", () -> loaded(spot), () -> buildPen(spot));
+        when("the long run is over", () -> {
+            deadline = 0;
+            state[1] = Math.max(state[1], scheduler.pending());
+            return soakTick(spot, scheduler, state[0]++);
+        }, () -> force(spot, true));
+        when("the chunk is loaded again", () -> loaded(spot), () -> soakMobs().forEach(living -> living.entity().remove()));
+        when("no mob is left", () -> soakMobs().isEmpty(), () -> { });
+        when("no task is left", () -> scheduler.pending() == 0, () -> { });
+        when("no cooldown is left", () -> mod.skillEngine().state().cooldownCount() == 0, () -> {
+            server.check(FOREIGN_THREADS.isEmpty(), "Skills ran outside the server thread: " + FOREIGN_THREADS);
+            BetterMobFabricMod.LOGGER.info("Long run: {} ticks, {} skill steps, at most {} waiting tasks", SOAK_TICKS, SOAK_STEPS, state[1]);
+            force(spot, false);
+        });
+    }
+
+    private boolean soakTick(Position spot, FabricScheduler scheduler, int tick) {
+        if (tick % 2000 == 400) force(spot, false);
+        if (tick % 2000 == 500) force(spot, true);
+        if (loaded(spot)) {
+            List<ActiveFabricMob> living = soakMobs();
+            if (tick % 20 == 0) {
+                for (int i = living.size(); i < SOAK_MOBS; i++) spawn("gt_soak", spot);
+            }
+            if (tick % 50 == 0) {
+                living.stream().limit(3).forEach(target -> target.entity().damage(10_000, null));
+                living.stream().skip(3).limit(2).forEach(target -> target.entity().remove());
+            }
+            if (tick % 5 == 0 && !living.isEmpty()) {
+                PlatformLivingEntity target = living.get(tick % living.size()).entity();
+                Thread.startVirtualThread(() -> scheduler.runOwned(target, () ->
+                        mod.skillEngine().executeStep(SkillStep.parse("gt_step"), new CoreSkillContext(target))));
+            }
+        }
+        return tick >= SOAK_TICKS;
+    }
+
+    private List<ActiveFabricMob> soakMobs() {
+        return mod.mobManager().activeMobs().values().stream().filter(active -> active.definition().id.equals("gt_soak")).toList();
     }
 
     void spawnerKeepsItsLimit() {
@@ -306,9 +440,13 @@ final class LifecycleScenario {
     }
 
     interface GameServer {
+        void onNextTick(Runnable action);
+
         void forceChunk(int chunkX, int chunkZ, boolean forced);
 
         PlatformEntity joinPlayer();
+
+        void rightClick(PlatformEntity player, PlatformEntity target);
 
         void check(boolean condition, String message);
 

@@ -39,7 +39,7 @@ public final class FabricWorld implements PlatformWorld {
         if (!normalized.contains(":")) normalized = "minecraft:" + normalized;
         Identifier id = Identifier.tryParse(normalized);
         if (id == null) return Optional.empty();
-        EntityType<?> type = Registries.ENTITY_TYPE.get(id);
+        EntityType<?> type = Registries.ENTITY_TYPE.getOptionalValue(id).orElse(null);
         if (type == null) return Optional.empty();
 
         BlockPos pos = new BlockPos(position.blockX(), position.blockY(), position.blockZ());

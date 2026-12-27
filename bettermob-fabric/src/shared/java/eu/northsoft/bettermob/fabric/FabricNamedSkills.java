@@ -28,7 +28,10 @@ final class FabricNamedSkills {
 
     static void register(CoreSkillEngine engine, FabricSkillRegistry registry, PlatformScheduler scheduler) {
         FabricNamedSkills skills = new FabricNamedSkills(engine, registry);
-        engine.setDelayHandler((context, ticks, continuation) -> scheduler.runLater(context.caster(), ticks, continuation));
+        engine.setDelayHandler((context, ticks, continuation) -> scheduler.runLater(context.caster(), ticks, () -> {
+            continuation.run();
+            if (context.caster() != null && !context.caster().isValid()) engine.state().forget(context.caster().uuid());
+        }));
         engine.setSkillCaller((id, context, target, params) -> {
             if (registry.get(id) == null) return false;
             skills.run(params, context, target, id);

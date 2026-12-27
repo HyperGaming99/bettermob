@@ -2,7 +2,12 @@ package eu.northsoft.bettermob.fabric;
 
 import eu.northsoft.bettermob.platform.PlatformEntity;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerLoadedC2SPacket;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.function.Consumer;
 
@@ -30,17 +35,35 @@ public final class FabricLifecycleGameTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
+    public void tasksFollowTheMobAndTheServerThread(TestContext context) {
+        play(context, LifecycleScenario::tasksFollowTheMobAndTheServerThread);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void rightClickRunsInteractOnce(TestContext context) {
+        play(context, LifecycleScenario::rightClickRunsInteractOnce);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void longRunLeavesNothingBehind(TestContext context) {
+        play(context, LifecycleScenario::longRunLeavesNothingBehind);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
     public void spawnerKeepsItsLimit(TestContext context) {
         play(context, LifecycleScenario::spawnerKeepsItsLimit);
     }
 
     private static void play(TestContext context, Consumer<LifecycleScenario> script) {
-        LifecycleScenario scenario = new LifecycleScenario(new Server(context));
-        script.accept(scenario);
-        context.runAtEveryTick(scenario::tick);
+        script.accept(new LifecycleScenario(new Server(context)));
     }
 
     private record Server(TestContext context) implements LifecycleScenario.GameServer {
+        @Override
+        public void onNextTick(Runnable action) {
+            context.waitAndRun(1, action);
+        }
+
         @Override
         public void forceChunk(int chunkX, int chunkZ, boolean forced) {
             context.getWorld().setChunkForced(chunkX, chunkZ, forced);
@@ -50,6 +73,15 @@ public final class FabricLifecycleGameTest {
         @SuppressWarnings("removal")
         public PlatformEntity joinPlayer() {
             return FabricAdapters.entity(context.createMockCreativeServerPlayerInWorld());
+        }
+
+        @Override
+        public void rightClick(PlatformEntity player, PlatformEntity target) {
+            var handler = ((ServerPlayerEntity) player.handle()).networkHandler;
+            var entity = FabricAdapters.minecraft(target);
+            handler.onPlayerLoaded(new PlayerLoadedC2SPacket());
+            handler.onPlayerInteractEntity(PlayerInteractEntityC2SPacket.interactAt(entity, false, Hand.MAIN_HAND, Vec3d.ZERO));
+            handler.onPlayerInteractEntity(PlayerInteractEntityC2SPacket.interact(entity, false, Hand.MAIN_HAND));
         }
 
         @Override
