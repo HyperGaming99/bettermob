@@ -25,6 +25,11 @@ public final class FabricLifecycleGameTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
+    public void hitTriggersMatchPaper(GameTestHelper context) {
+        play(context, LifecycleScenario::hitTriggersMatchPaper);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
     public void spawnerKeepsItsLimit(GameTestHelper context) {
         play(context, LifecycleScenario::spawnerKeepsItsLimit);
     }

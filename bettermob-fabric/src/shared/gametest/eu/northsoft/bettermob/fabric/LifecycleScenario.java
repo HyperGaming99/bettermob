@@ -7,16 +7,20 @@ import eu.northsoft.bettermob.platform.PlatformLivingEntity;
 import eu.northsoft.bettermob.platform.PlatformWorld;
 import eu.northsoft.bettermob.platform.Position;
 import eu.northsoft.bettermob.platform.YamlConfig;
+import eu.northsoft.bettermob.skill.SkillStep;
+import eu.northsoft.bettermob.skill.core.CoreSkillContext;
 import eu.northsoft.bettermob.spawner.SpawnerDefinition;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
 final class LifecycleScenario {
@@ -25,6 +29,7 @@ final class LifecycleScenario {
     private static final int GROUND = 100;
     private static final long STEP_NANOS = 60_000_000_000L;
     private static final Map<UUID, Integer> LOADS = new ConcurrentHashMap<>();
+    private static final List<String> HITS = new CopyOnWriteArrayList<>();
 
     private record Step(String name, BooleanSupplier ready, Runnable action) {}
 
@@ -39,7 +44,11 @@ final class LifecycleScenario {
         this.server = server;
         mod.skillEngine().registerMechanic("gt_loaded", (context, target, params) ->
                 LOADS.merge(context.caster().uuid(), 1, Integer::sum));
+        mod.skillEngine().registerMechanic("gt_hit", (context, target, params) ->
+                HITS.add(params.get("e") + (context.trigger() == null ? "" : " by other")));
         Map<String, MobDefinition> mobs = new LinkedHashMap<>();
+        mobs.put("gt_fighter", mob("gt_fighter", "Type: COW\nSkills:\n  - gt_hit{e=attack} ~onAttack\n"));
+        mobs.put("gt_victim", mob("gt_victim", "Type: COW\nHealth: 100\nSkills:\n  - gt_hit{e=damaged} ~onDamaged\n  - gt_hit{e=death} ~onDeath\n"));
         mobs.put("gt_cow", mob("gt_cow", "Type: COW\nSkills:\n  - gt_loaded @self ~onLoad\n"));
         mobs.put("gt_ghost", mob("gt_ghost", "Type: COW\nSkills:\n  - remove @self ~onSpawn\n"));
         mod.mobRegistry().apply(new FabricDefinitions<>(mobs, Map.of()));
@@ -77,7 +86,7 @@ final class LifecycleScenario {
     }
 
     void chunkReloadRegistersMobOnce() {
-        Position spot = chunkCenter(4000);
+        Position spot = chunkCenter(2010);
         force(spot, true);
         when("the chunk is loaded", () -> loaded(spot), () -> {
             buildPen(spot);
@@ -102,7 +111,7 @@ final class LifecycleScenario {
     }
 
     void dimensionChangeKeepsMobAndState() {
-        Position spot = chunkCenter(8000);
+        Position spot = chunkCenter(2030);
         String target = (int) spot.x() + " " + (int) spot.z();
         force(spot, true);
         mod.platform().dispatchCommand("execute in " + NETHER + " run forceload add " + target);
@@ -126,9 +135,47 @@ final class LifecycleScenario {
         });
     }
 
+    void hitTriggersMatchPaper() {
+        Position spot = chunkCenter(2040);
+        PlatformLivingEntity[] fighter = new PlatformLivingEntity[1];
+        force(spot, true);
+        when("the chunk is loaded", () -> loaded(spot), () -> {
+            buildPen(spot);
+            fighter[0] = spawn("gt_fighter", spot);
+            mob = spawn("gt_victim", spot);
+            mob.maxHealth(100);
+            mob.health(100);
+            mob.damage(1, null);
+            server.check(HITS.isEmpty(), "Damage without an attacker ran " + HITS);
+        });
+        pause(30);
+        run(() -> {
+            mob.damage(1, fighter[0]);
+            server.check(HITS.equals(List.of("damaged by other", "attack by other")), "A melee hit ran " + HITS);
+            HITS.clear();
+        });
+        pause(30);
+        run(() -> {
+            mod.skillEngine().executeStep(SkillStep.parse("damage{a=1} @target"), new CoreSkillContext(fighter[0], mob));
+            server.check(HITS.equals(List.of("damaged by other")), "Skill damage ran " + HITS);
+            HITS.clear();
+            mod.skillEngine().executeStep(SkillStep.parse("potion{type=SLOW;d=600} @target"), new CoreSkillContext(fighter[0], mob));
+            mod.platform().dispatchCommand("execute if data entity " + mob.uuid()
+                    + " active_effects[{id:\"minecraft:slowness\"}] run tag " + mob.uuid() + " add gt_slowed");
+            server.check(FabricAdapters.livingWithTag(world(), "gt_slowed").contains(mob.uuid()), "potion{type=SLOW} gave no slowness");
+        });
+        pause(30);
+        run(() -> {
+            mob.damage(10_000, fighter[0]);
+            server.check(HITS.equals(List.of("damaged by other", "attack by other", "death by other")), "The killing hit ran " + HITS);
+            fighter[0].remove();
+            force(spot, false);
+        });
+    }
+
     void spawnerKeepsItsLimit() {
-        Position spot = chunkCenter(6000);
-        Position away = chunkCenter(9000);
+        Position spot = chunkCenter(2020);
+        Position away = chunkCenter(2500);
         player = server.joinPlayer();
         player.teleport(spot);
         force(spot, true);
