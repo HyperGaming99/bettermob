@@ -31,6 +31,10 @@ fabricApi {
     }
 }
 
+loom.runs.named("gameTest") {
+    vmArg("-Xmx1536m")
+}
+
 sourceSets.named("gametest") {
     java.srcDir("../bettermob-fabric/src/shared/gametest")
 }
