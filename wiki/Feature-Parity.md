@@ -79,13 +79,15 @@ On Paper two things changed as well: the `heal` mechanic now triggers `~onHeal`,
 | `~onSpawn` | ✅ | ✅ | |
 | `~onLoad` | ✅ | ⚠️ | Also runs when the mob changes the dimension |
 | `~onInteract` (`~onRightClick`) | ✅ | ✅ | |
-| `~onDamaged` (`~onHurt`) | ✅ | ✅ | |
-| `~onAttack` | ✅ | ✅ | |
+| `~onDamaged` (`~onHurt`) | ✅ | ⚠️ | Runs after the damage, on Paper before it. A `heal` there cannot save the mob from the killing hit |
+| `~onAttack` | ✅ | ⚠️ | Runs after the damage, on Paper before it |
 | `~onDeath` | ✅ | ✅ | |
 | `~onTimer` | ✅ | ✅ | |
 | `~onHealth` | ✅ | ✅ | |
 | `~onHeal` | ✅ | ✅ | |
 | `~onPhase` | ✅ | ✅ | |
+
+Follow-up for the differences: [#477](https://github.com/HyperGaming99/bettermob/issues/477).
 
 ### Triggers only on Paper
 
@@ -114,7 +116,7 @@ A line with one of these triggers loads on Fabric without a warning and never ru
 | `actionbar` (`actionmessage`) | ✅ | ⚠️ | No PlaceholderAPI |
 | `sound` | ✅ | ✅ | |
 | `model` | ✅ | ✅ | Needs BetterModel for Fabric |
-| `loot` | ✅ | ⚠️ | Always drops at the target instead of giving to the player; `vanilla`, `lootingmodifier` and `mode` are ignored. Follow-up: [#482](https://github.com/HyperGaming99/bettermob/issues/482) |
+| `loot` | ✅ | ⚠️ | Always drops at the target instead of giving to the player; `vanilla`, `lootingmodifier` and `mode` are ignored |
 | `velocity` | ✅ | ✅ | |
 | `potion` | ✅ | ⚠️ | An unknown effect is not logged |
 | `potionclear` (`removepotion`) | ✅ | ✅ | |
@@ -131,6 +133,8 @@ A line with one of these triggers loads on Fabric without a warning and never ru
 | `teleporty` (`tpy`) | ✅ | ⚠️ | The height is not limited to the world |
 | `lightning` | ✅ | ✅ | |
 | `fakelightning` | ✅ | ✅ | |
+
+Follow-up for the differences: [#478](https://github.com/HyperGaming99/bettermob/issues/478), for `loot` [#482](https://github.com/HyperGaming99/bettermob/issues/482).
 
 ### Mechanics only on Paper
 
@@ -195,6 +199,8 @@ Fabric logs each of these once as unknown and skips the line. Follow-up: [#479](
 | `skilloncooldown` | ✅ | ✅ | |
 | `stringequals` (`stringeq`) | ✅ | ⚠️ | Variables are always `0`, no PlaceholderAPI |
 | `isplayer`, `iscaster`, `ismob` | ✅ | ✅ | Only inside `conditions=[ ... ]` of a targeter, on both platforms |
+
+Follow-up for the differences: [#479](https://github.com/HyperGaming99/bettermob/issues/479).
 
 ### Conditions only on Paper
 
