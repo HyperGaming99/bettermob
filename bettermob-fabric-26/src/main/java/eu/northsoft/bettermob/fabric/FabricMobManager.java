@@ -126,8 +126,9 @@ public final class FabricMobManager {
 
     private void checkHealth(ActiveFabricMob mob) {
         mob.checkPhases(skillEngine, models);
-        CoreSkillContext context = new CoreSkillContext(mob.entity());
         var crossed = mob.crossedHealthTriggers(mob.entity().health(), mob.entity().maxHealth());
+        if (crossed.isEmpty()) return;
+        CoreSkillContext context = new CoreSkillContext(mob.entity());
         triggerGuard.run(mob.uuid() + ":HEALTH", () -> {
             for (var trigger : crossed) {
                 skillEngine.executeStep(trigger.step(), context);
@@ -179,28 +180,8 @@ public final class FabricMobManager {
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (mod.spawnerManager() != null) {
-                mod.spawnerManager().tick();
-            }
-            if (activeMobs.isEmpty()) return;
-            var iterator = activeMobs.values().iterator();
-            while (iterator.hasNext()) {
-                ActiveFabricMob mob = iterator.next();
-                if (!mob.entity().isValid()) {
-                    iterator.remove();
-                    continue;
-                }
-                mob.tick();
-                if (mob.ticksAlive() % FabricModels.REFRESH_TICKS == 0) mob.refreshModel(models);
-                triggerGuard.run(mob.entity().uuid() + ":TIMER", () -> {
-                    for (var trigger : mob.triggersOf(MobDefinition.SkillTrigger.Trigger.TIMER)) {
-                        int interval = trigger.timerTicks() > 0 ? trigger.timerTicks() : 20;
-                        if (mob.ticksAlive() % interval == 0) {
-                            skillEngine.executeStep(trigger.step(), new CoreSkillContext(mob.entity()));
-                        }
-                    }
-                });
-            }
+            mod.spawnerManager().tick();
+            tick();
         });
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
@@ -236,6 +217,26 @@ public final class FabricMobManager {
         });
     }
 
+    void tick() {
+        if (activeMobs.isEmpty()) return;
+        var iterator = activeMobs.values().iterator();
+        while (iterator.hasNext()) {
+            ActiveFabricMob mob = iterator.next();
+            if (!mob.entity().isValid()) {
+                iterator.remove();
+                continue;
+            }
+            mob.tick();
+            if (mob.ticksAlive() % FabricModels.REFRESH_TICKS == 0) mob.refreshModel(models);
+            for (var trigger : mob.triggersOf(MobDefinition.SkillTrigger.Trigger.TIMER)) {
+                int interval = trigger.timerTicks() > 0 ? trigger.timerTicks() : 20;
+                if (mob.ticksAlive() % interval == 0) {
+                    skillEngine.executeStep(trigger.step(), new CoreSkillContext(mob.entity()));
+                }
+            }
+        }
+    }
+
     private void fireHit(LivingEntity victim, DamageSource source) {
         Entity direct = source.getDirectEntity();
         if (direct == null) return;
@@ -252,9 +253,11 @@ public final class FabricMobManager {
     }
 
     private void fire(ActiveFabricMob mob, MobDefinition.SkillTrigger.Trigger type, PlatformLivingEntity other) {
+        var triggers = mob.triggersOf(type);
+        if (triggers.isEmpty()) return;
         CoreSkillContext context = new CoreSkillContext(mob.entity(), other);
         triggerGuard.run(mob.uuid() + ":" + type, () -> {
-            for (var trigger : mob.triggersOf(type)) {
+            for (var trigger : triggers) {
                 skillEngine.executeStep(trigger.step(), context);
             }
         });

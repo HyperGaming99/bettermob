@@ -34,7 +34,7 @@ public final class FabricWorld implements PlatformWorld {
 
     @Override
     public String key() {
-        return world.dimension().identifier().toString();
+        return FabricAdapters.keyOf(world);
     }
 
     @Override

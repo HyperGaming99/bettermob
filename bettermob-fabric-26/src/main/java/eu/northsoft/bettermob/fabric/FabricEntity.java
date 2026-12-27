@@ -4,7 +4,6 @@ import eu.northsoft.bettermob.platform.PlatformEntity;
 import eu.northsoft.bettermob.platform.PlatformWorld;
 import eu.northsoft.bettermob.platform.Position;
 import eu.northsoft.bettermob.platform.Vec3;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -26,13 +25,13 @@ public class FabricEntity implements PlatformEntity {
 
     @Override
     public String typeKey() {
-        return BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
+        return FabricAdapters.keyOf(entity.getType());
     }
 
     @Override
     public Position position() {
         String worldKey = entity.level() instanceof ServerLevel sw
-                ? sw.dimension().identifier().toString()
+                ? FabricAdapters.keyOf(sw)
                 : "minecraft:overworld";
         return new Position(worldKey, entity.getX(), entity.getY(), entity.getZ(), entity.getYRot(), entity.getXRot());
     }

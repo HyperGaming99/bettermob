@@ -1,22 +1,16 @@
 package eu.northsoft.bettermob.fabric;
 
 import eu.northsoft.bettermob.mob.MobDefinition;
-import eu.northsoft.bettermob.mob.MobDefinitionParser;
 import eu.northsoft.bettermob.platform.PlatformEntity;
 import eu.northsoft.bettermob.platform.PlatformLivingEntity;
-import eu.northsoft.bettermob.platform.PlatformWorld;
 import eu.northsoft.bettermob.platform.Position;
-import eu.northsoft.bettermob.platform.YamlConfig;
 import eu.northsoft.bettermob.skill.SkillStep;
 import eu.northsoft.bettermob.skill.core.CoreSkillContext;
 import eu.northsoft.bettermob.spawner.SpawnerDefinition;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,15 +20,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.BooleanSupplier;
 
-final class LifecycleScenario {
-    private static final String WORLD = "minecraft:overworld";
-    private static final String NETHER = "minecraft:the_nether";
-    private static final int GROUND = 100;
-    private static final List<LifecycleScenario> RUNNING = new CopyOnWriteArrayList<>();
-    private static final long SETTLE_NANOS = 3_000_000_000L;
-    private static final long STEP_NANOS = 60_000_000_000L;
+final class LifecycleScenario extends GameScript {
     private static final Map<UUID, Integer> LOADS = new ConcurrentHashMap<>();
     private static final List<String> HITS = new CopyOnWriteArrayList<>();
     private static final List<String> TASKS = new CopyOnWriteArrayList<>();
@@ -44,23 +31,11 @@ final class LifecycleScenario {
     private static final int SOAK_MOBS = 30;
     private static final int SOAK_TICKS = Integer.parseInt(System.getenv().getOrDefault("BETTERMOB_SOAK_TICKS", "600"));
 
-    static {
-        ServerTickEvents.END_SERVER_TICK.register(server ->
-                RUNNING.forEach(scenario -> scenario.server.onNextTick(scenario::tick)));
-    }
-
-    private record Step(String name, BooleanSupplier ready, Runnable action) {}
-
-    private final GameServer server;
-    private final BetterMobFabricMod mod = BetterMobFabricMod.instance();
-    private final Deque<Step> steps = new ArrayDeque<>();
-    private long deadline;
     private PlatformLivingEntity mob;
     private PlatformEntity player;
 
     LifecycleScenario(GameServer server) {
-        this.server = server;
-        RUNNING.add(this);
+        super(server);
         mod.skillEngine().registerMechanic("gt_loaded", (context, target, params) ->
                 LOADS.merge(context.caster().uuid(), 1, Integer::sum));
         mod.skillEngine().registerMechanic("gt_hit", (context, target, params) ->
@@ -107,29 +82,6 @@ final class LifecycleScenario {
         mobs.put("gt_cow", mob("gt_cow", "Type: COW\nSkills:\n  - gt_loaded @self ~onLoad\n"));
         mobs.put("gt_ghost", mob("gt_ghost", "Type: COW\nSkills:\n  - remove @self ~onSpawn\n"));
         mod.mobRegistry().apply(new FabricDefinitions<>(mobs, Map.of()));
-    }
-
-    private void tick() {
-        boolean passed = false;
-        try {
-            advance();
-            passed = true;
-        } finally {
-            if (!passed || steps.isEmpty()) RUNNING.remove(this);
-        }
-    }
-
-    private void advance() {
-        Step step = steps.peek();
-        if (!step.ready().getAsBoolean()) {
-            if (deadline == 0) deadline = System.nanoTime() + STEP_NANOS;
-            server.check(System.nanoTime() < deadline, "Timed out waiting until " + step.name());
-            return;
-        }
-        deadline = 0;
-        steps.remove();
-        step.action().run();
-        if (steps.isEmpty()) server.succeed();
     }
 
     void deadMobLeavesNoState() {
@@ -327,14 +279,6 @@ final class LifecycleScenario {
                 new CoreSkillContext(mod.mobManager().get(mob.uuid()).entity()));
     }
 
-    private void settle() {
-        long[] end = new long[1];
-        when("everything settled", () -> {
-            if (end[0] == 0) end[0] = System.nanoTime() + SETTLE_NANOS;
-            return System.nanoTime() > end[0];
-        }, () -> { });
-    }
-
     private List<String> shownModels() {
         if (!FabricLoader.getInstance().isModLoaded("bettermodel")) return List.of();
         try {
@@ -373,7 +317,7 @@ final class LifecycleScenario {
         force(spot, true);
         when("the chunk is loaded", () -> loaded(spot), () -> buildPen(spot));
         when("the long run is over", () -> {
-            deadline = 0;
+            keepWaiting();
             state[1] = Math.max(state[1], scheduler.pending());
             return soakTick(spot, scheduler, state[0]++);
         }, () -> force(spot, true));
@@ -461,52 +405,14 @@ final class LifecycleScenario {
         });
     }
 
-    private void buildPen(Position spot) {
-        int west = chunk(spot.x()) * 16;
-        int north = chunk(spot.z()) * 16;
-        for (int x = 0; x < 16; x++) {
-            for (int z = 0; z < 16; z++) {
-                boolean edge = x == 0 || x == 15 || z == 0 || z == 15;
-                world().setBlock(west + x, GROUND - 1, north + z, "minecraft:stone");
-                for (int y = 0; y < 3; y++) {
-                    world().setBlock(west + x, GROUND + y, north + z, edge ? "minecraft:glass" : "minecraft:air");
-                }
-            }
-        }
-    }
-
-    private void force(Position spot, boolean forced) {
-        server.forceChunk(chunk(spot.x()), chunk(spot.z()), forced);
-    }
-
     private void checkCamp(String moment) {
         server.check(alive("gt_camp").equals(tagged("gt_camp")) && alive("gt_camp").size() == 2,
                 "Wrong spawner count " + moment + ": counted " + alive("gt_camp") + ", in the world " + tagged("gt_camp"));
     }
 
-    private void when(String name, BooleanSupplier ready, Runnable action) {
-        steps.add(new Step(name, ready, action));
-    }
-
-    private void run(Runnable action) {
-        when("now", () -> true, action);
-    }
-
-    private void pause(int ticks) {
-        int[] left = {ticks};
-        when("the pause is over", () -> left[0]-- <= 0, () -> { });
-    }
-
     private void spawners(String id, String mobId, Position spot) {
         SpawnerDefinition definition = new SpawnerDefinition(id, mobId, WORLD, spot.x(), spot.y(), spot.z(), 2, 1, 2, 32);
         mod.spawnerManager().apply(new FabricDefinitions<>(Map.of(id, definition), Map.of()));
-    }
-
-    private PlatformLivingEntity spawn(String mobId, Position spot) {
-        MobDefinition definition = mod.mobRegistry().get(mobId);
-        PlatformLivingEntity living = (PlatformLivingEntity) world().spawn(definition.type, spot).orElseThrow();
-        mod.mobManager().register(living.uuid(), definition, living);
-        return living;
     }
 
     private Set<UUID> alive(String spawnerId) {
@@ -515,45 +421,5 @@ final class LifecycleScenario {
 
     private Set<UUID> tagged(String spawnerId) {
         return FabricAdapters.livingWithTag(world(), FabricSpawnerManager.tagOf(spawnerId));
-    }
-
-    private boolean loaded(Position spot) {
-        return FabricAdapters.entitiesLoaded(world(), spot.x(), spot.z(), 0);
-    }
-
-    private PlatformWorld world() {
-        return world(WORLD);
-    }
-
-    private PlatformWorld world(String key) {
-        return mod.platform().world(key).orElseThrow();
-    }
-
-    private static MobDefinition mob(String id, String yaml) {
-        return MobDefinitionParser.parse(id, YamlConfig.load(yaml), warning -> {
-            throw new IllegalStateException(warning);
-        });
-    }
-
-    private static Position chunkCenter(int chunk) {
-        return new Position(WORLD, chunk * 16 + 8, GROUND, 8, 0, 0);
-    }
-
-    private static int chunk(double coordinate) {
-        return (int) Math.floor(coordinate) >> 4;
-    }
-
-    interface GameServer {
-        void onNextTick(Runnable action);
-
-        void forceChunk(int chunkX, int chunkZ, boolean forced);
-
-        PlatformEntity joinPlayer();
-
-        void rightClick(PlatformEntity player, PlatformEntity target);
-
-        void check(boolean condition, String message);
-
-        void succeed();
     }
 }

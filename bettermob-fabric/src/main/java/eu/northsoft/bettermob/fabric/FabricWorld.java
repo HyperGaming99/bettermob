@@ -24,7 +24,7 @@ public final class FabricWorld implements PlatformWorld {
 
     @Override
     public String key() {
-        return world.getRegistryKey().getValue().toString();
+        return FabricAdapters.keyOf(world);
     }
 
     @Override
