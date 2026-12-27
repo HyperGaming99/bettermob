@@ -5,7 +5,6 @@ import eu.northsoft.bettermob.platform.PlatformWorld;
 import eu.northsoft.bettermob.platform.Position;
 import eu.northsoft.bettermob.platform.Vec3;
 import net.minecraft.entity.Entity;
-import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
 
 import java.util.UUID;
@@ -24,13 +23,13 @@ public class FabricEntity implements PlatformEntity {
 
     @Override
     public String typeKey() {
-        return Registries.ENTITY_TYPE.getId(entity.getType()).toString();
+        return FabricAdapters.keyOf(entity.getType());
     }
 
     @Override
     public Position position() {
         String worldKey = entity.getEntityWorld() instanceof ServerWorld sw
-                ? sw.getRegistryKey().getValue().toString()
+                ? FabricAdapters.keyOf(sw)
                 : "minecraft:overworld";
         return new Position(worldKey, entity.getX(), entity.getY(), entity.getZ(), entity.getYaw(), entity.getPitch());
     }

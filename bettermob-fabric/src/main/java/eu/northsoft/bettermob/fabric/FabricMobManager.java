@@ -179,7 +179,10 @@ public final class FabricMobManager {
             return ActionResult.PASS;
         });
 
-        ServerTickEvents.END_SERVER_TICK.register(server -> tick());
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            mod.spawnerManager().tick();
+            tick();
+        });
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (!(entity instanceof LivingEntity living)) return;
@@ -215,9 +218,6 @@ public final class FabricMobManager {
     }
 
     void tick() {
-        if (mod.spawnerManager() != null) {
-            mod.spawnerManager().tick();
-        }
         if (activeMobs.isEmpty()) return;
         var iterator = activeMobs.values().iterator();
         while (iterator.hasNext()) {

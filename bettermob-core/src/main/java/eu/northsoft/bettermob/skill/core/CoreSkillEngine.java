@@ -329,11 +329,12 @@ public class CoreSkillEngine {
         List<String> conditions = params.containsKey("conditions") ? InlineSkills.splitInline(params.get("conditions")) : List.of();
         List<CoreSkillTarget> found = new ArrayList<>();
         for (var entity : world.nearbyEntities(center, radius)) {
-            if (!(entity instanceof PlatformLivingEntity living) || !living.isValid() || living.typeKey().equals("minecraft:armor_stand")) continue;
+            if (!(entity instanceof PlatformLivingEntity living) || !living.isValid()) continue;
             if (playersOnly && !living.isPlayer()) continue;
             Position at = living.position();
             if (at == null || center.distanceSquared(at) > radius * radius) continue;
-            if (matchesCandidate(conditions, living, ctx)) found.add(CoreSkillTarget.ofEntity(living));
+            if (living.typeKey().equals("minecraft:armor_stand")) continue;
+            if (matchesCandidate(conditions, living, ctx)) found.add(new CoreSkillTarget(living, at));
         }
         Comparator<CoreSkillTarget> byDistance = Comparator.comparingDouble(target -> center.distanceSquared(target.position()));
         switch (params.getOrDefault("sort", "nearest").toLowerCase(Locale.ROOT)) {

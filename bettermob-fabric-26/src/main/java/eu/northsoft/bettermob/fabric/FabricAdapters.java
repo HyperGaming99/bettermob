@@ -6,7 +6,17 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 public final class FabricAdapters {
+    private static final java.util.Map<Object, String> KEYS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private FabricAdapters() {}
+
+    static String keyOf(net.minecraft.server.level.ServerLevel level) {
+        return KEYS.computeIfAbsent(level.dimension(), key -> level.dimension().identifier().toString());
+    }
+
+    static String keyOf(net.minecraft.world.entity.EntityType<?> type) {
+        return KEYS.computeIfAbsent(type, key -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).toString());
+    }
 
     public static Vec3 vec(net.minecraft.world.phys.Vec3 vec) {
         if (vec == null) return null;

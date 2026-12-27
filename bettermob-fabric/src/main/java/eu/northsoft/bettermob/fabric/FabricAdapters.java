@@ -8,7 +8,17 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.Vec3d;
 
 public final class FabricAdapters {
+    private static final java.util.Map<Object, String> KEYS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private FabricAdapters() {}
+
+    static String keyOf(net.minecraft.server.world.ServerWorld world) {
+        return KEYS.computeIfAbsent(world.getRegistryKey(), key -> world.getRegistryKey().getValue().toString());
+    }
+
+    static String keyOf(net.minecraft.entity.EntityType<?> type) {
+        return KEYS.computeIfAbsent(type, key -> net.minecraft.registry.Registries.ENTITY_TYPE.getId(type).toString());
+    }
 
     public static Vec3 vec(Vec3d vec) {
         return new Vec3(vec.getX(), vec.getY(), vec.getZ());
