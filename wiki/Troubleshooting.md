@@ -11,6 +11,8 @@
    - `BetterModel model '<id>' does not exist.` - the model isn't registered.
    - `BetterModel is not active while spawning '<id>' - no model attached.` - BetterModel isn't enabled.
    - `BetterModel '<id>' could not be attached: ...` - the message tells you why.
+
+   On Fabric the messages are different, see [Models with BetterModel](Fabric#models-with-bettermodel).
 4. **Using ModelEngine?** Use `modelengine{mid=...}`, not `model{...}`. The two plugins
    have separate model lists.
 
