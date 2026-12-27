@@ -45,6 +45,11 @@ public final class FabricLifecycleGameTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
+    public void modelsAreOptionalAndSurviveReloads(GameTestHelper context) {
+        play(context, LifecycleScenario::modelsAreOptionalAndSurviveReloads);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
     public void rightClickRunsInteractOnce(GameTestHelper context) {
         play(context, LifecycleScenario::rightClickRunsInteractOnce);
     }

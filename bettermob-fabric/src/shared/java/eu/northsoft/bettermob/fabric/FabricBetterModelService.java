@@ -10,10 +10,12 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -27,7 +29,7 @@ public final class FabricBetterModelService implements ModelService {
 
     record Names(String api, List<Adapter> adapters) {}
 
-    private record Api(Method modelOrNull, List<Method> adapters, String problem) {}
+    private record Api(Method modelOrNull, Method registryOrNull, List<Method> adapters, boolean installed, String problem) {}
 
     private final Supplier<Optional<String>> installedVersion;
     private final Names names;
@@ -54,8 +56,11 @@ public final class FabricBetterModelService implements ModelService {
         return problem() == null;
     }
 
-    @Override
-    public String problem() {
+    boolean installed() {
+        return api().installed();
+    }
+
+    String problem() {
         return api().problem();
     }
 
@@ -67,12 +72,14 @@ public final class FabricBetterModelService implements ModelService {
 
     private Api resolve() {
         String version = installedVersion.get().orElse(null);
-        if (version == null) return new Api(null, List.of(), "BetterModel is not installed. Mobs appear without a model");
+        if (version == null) return new Api(null, null, List.of(), false, "BetterModel is not installed. Mobs appear without a model");
         try {
-            Method modelOrNull = Class.forName(names.api()).getMethod("modelOrNull", String.class);
+            Class<?> api = Class.forName(names.api());
+            Method modelOrNull = api.getMethod("modelOrNull", String.class);
+            Method registryOrNull = api.getMethod("registryOrNull", UUID.class);
             for (Adapter adapter : names.adapters()) {
                 List<Method> found = staticMethods(adapter);
-                if (!found.isEmpty()) return new Api(modelOrNull, found, null);
+                if (!found.isEmpty()) return new Api(modelOrNull, registryOrNull, found, true, null);
             }
             return incompatible(version, "no way to pass an entity to it was found");
         } catch (ReflectiveOperationException | LinkageError exception) {
@@ -81,7 +88,7 @@ public final class FabricBetterModelService implements ModelService {
     }
 
     private static Api incompatible(String version, String reason) {
-        return new Api(null, List.of(), "BetterModel " + version + " does not fit this version of BetterMob (" + reason
+        return new Api(null, null, List.of(), true, "BetterModel " + version + " does not fit this version of BetterMob (" + reason
                 + "). Mobs appear without a model");
     }
 
@@ -102,11 +109,23 @@ public final class FabricBetterModelService implements ModelService {
     }
 
     private Object renderer(String modelId) {
-        if (modelId == null || !available()) return null;
         try {
-            return api().modelOrNull().invoke(null, modelId);
+            return lookUp(modelId);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError notLoadedYet) {
             return null;
+        }
+    }
+
+    private Object lookUp(String modelId) throws ReflectiveOperationException {
+        return modelId == null || !available() ? null : api().modelOrNull().invoke(null, modelId);
+    }
+
+    String reasonForMissing(String modelId) {
+        try {
+            return lookUp(modelId) != null ? null
+                    : "BetterModel has no model '" + modelId + "' or has not loaded it yet. The mob appears without it until then";
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
+            return "BetterModel could not look up the model '" + modelId + "': " + causeOf(exception);
         }
     }
 
@@ -134,8 +153,21 @@ public final class FabricBetterModelService implements ModelService {
         return method.invoke(owner, argument);
     }
 
-    @Override
-    public boolean isShown(Object model) {
+    void detachOthers(PlatformEntity entity, Object kept) {
+        if (!available()) return;
+        try {
+            Object registry = api().registryOrNull().invoke(null, entity.uuid());
+            if (call(registry, "list the models of a mob", "trackers") instanceof Collection<?> shown) {
+                for (Object model : List.copyOf(shown)) {
+                    if (model != kept) detach(model);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
+            report("list the models of a mob", exception);
+        }
+    }
+
+    boolean isShown(Object model) {
         return !Boolean.TRUE.equals(call(model, "check a model", "isClosed"));
     }
 
@@ -170,8 +202,12 @@ public final class FabricBetterModelService implements ModelService {
         }
     }
 
+    private static Throwable causeOf(Throwable exception) {
+        return exception instanceof InvocationTargetException && exception.getCause() != null ? exception.getCause() : exception;
+    }
+
     private void report(String action, Throwable exception) {
-        Throwable cause = exception instanceof InvocationTargetException && exception.getCause() != null ? exception.getCause() : exception;
+        Throwable cause = causeOf(exception);
         if (reported.add(action + cause.getClass().getName())) LOGGER.warn("BetterModel could not {}", action, cause);
     }
 }

@@ -33,7 +33,7 @@ public final class BetterMobFabricMod implements ModInitializer {
     private final FabricMobRegistry mobRegistry = new FabricMobRegistry(packScanner);
     private final FabricSkillRegistry skillRegistry = new FabricSkillRegistry(packScanner);
     private final CoreSkillEngine skillEngine = new CoreSkillEngine();
-    private final FabricModels models = new FabricModels(platform.model("bettermodel").orElseThrow(), LOGGER::warn);
+    private final FabricModels models = new FabricModels(platform.betterModel(), LOGGER::warn);
     private final FabricMobManager mobManager = new FabricMobManager(this, skillEngine, models);
     private final FabricSpawnerManager spawnerManager = new FabricSpawnerManager(this, platform.dataFolder().resolve("spawners.yml"));
 

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +33,16 @@ class FabricModelsTest {
         public static Renderer modelOrNull(String id) {
             if (starting) throw new NullPointerException("BetterModel hasn't been initialized yet!");
             return LOADED.get(id);
+        }
+
+        public static Registry registryOrNull(UUID uuid) {
+            return new Registry();
+        }
+    }
+
+    public static final class Registry {
+        public Collection<Tracker> trackers() {
+            return Tracker.OPEN;
         }
     }
 
@@ -177,6 +188,53 @@ class FabricModelsTest {
 
         boss.updateDefinition(definition("boss", "Type: ZOMBIE\nModel: new\n"), models);
         assertEquals(List.of("new"), shown());
+    }
+
+    @Test
+    void modelsBetterModelRestoredFromTheWorldAreReplaced() {
+        FabricModels models = models("3.9.0", Api.class);
+        load("knight_model");
+        Tracker.OPEN.add(new Tracker("saved"));
+        ActiveFabricMob knight = mob("knight", "Type: ZOMBIE\nModel: knight_model\n");
+        knight.showModel("knight_model", models);
+        assertEquals(List.of("knight_model"), shown());
+
+        Tracker.OPEN.add(new Tracker("restored later"));
+        knight.refreshModel(models);
+        assertEquals(List.of("knight_model"), shown());
+    }
+
+    @Test
+    void mobWithoutAModelKeepsWhatAnotherModGaveIt() {
+        FabricModels models = models("3.9.0", Api.class);
+        Tracker.OPEN.add(new Tracker("from another mod"));
+        ActiveFabricMob plain = mob("plain", "Type: ZOMBIE\n");
+        plain.showModel(plain.definition().modelId, models);
+        plain.refreshModel(models);
+        assertEquals(List.of("from another mod"), shown());
+        assertEquals(List.of(), warnings);
+    }
+
+    @Test
+    void incompatibleVersionIsReportedEvenIfNoMobNamesAModel() {
+        FabricModels models = models("9.0.0", ChangedApi.class);
+        ActiveFabricMob plain = mob("plain", "Type: ZOMBIE\n");
+        plain.showModel(plain.definition().modelId, models);
+        plain.refreshModel(models);
+        plain.refreshModel(models);
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).startsWith("BetterModel 9.0.0 does not fit"), warnings.get(0));
+    }
+
+    @Test
+    void failingLookupNamesTheError() {
+        FabricModels models = models("3.9.0", Api.class);
+        Api.starting = true;
+        ActiveFabricMob knight = mob("knight", "Type: ZOMBIE\nModel: knight_model\n");
+        knight.showModel("knight_model", models);
+        knight.refreshModel(models);
+        assertEquals(List.of("BetterModel could not look up the model 'knight_model': "
+                + "java.lang.NullPointerException: BetterModel hasn't been initialized yet!"), warnings);
     }
 
     @Test

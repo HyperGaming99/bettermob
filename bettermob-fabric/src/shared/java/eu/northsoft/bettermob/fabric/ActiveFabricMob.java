@@ -128,19 +128,28 @@ public final class ActiveFabricMob {
 
     void showModel(String wanted, FabricModels models) {
         if (wanted == null || (wanted.equals(modelId) && model != null)) return;
-        Object previous = model;
         modelId = wanted;
-        model = models.attach(entity, wanted);
-        if (previous != null && previous != model) models.detach(entity, previous, model != null);
+        renewModel(models);
     }
 
     void refreshModel(FabricModels models) {
-        if (modelId == null || (model != null && models.isShown(model))) return;
-        if (model != null) {
-            models.detach(entity, model, false);
-            model = null;
+        if (modelId == null) return;
+        if (model != null && models.isShown(model)) {
+            models.keepOnly(entity, model);
+            return;
         }
-        showModel(modelId, models);
-        if (model == null && !modelId.equalsIgnoreCase(definition.id)) models.explain(modelId);
+        renewModel(models);
+        if (model == null) models.explain(modelId, wantsModel());
+    }
+
+    private void renewModel(FabricModels models) {
+        Object previous = model;
+        model = models.attach(entity, modelId);
+        if (model != null || wantsModel()) models.keepOnly(entity, model);
+        if (previous != null && model == null) models.remove(entity, previous);
+    }
+
+    private boolean wantsModel() {
+        return !modelId.equalsIgnoreCase(definition.id);
     }
 }
